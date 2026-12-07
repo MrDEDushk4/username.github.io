@@ -1,0 +1,356 @@
+package com.lw.module_device.activity;
+
+import android.os.Bundle;
+import android.view.KeyEvent;
+import android.view.View;
+import android.widget.TextView;
+import com.blankj.utilcode.util.ColorUtils;
+import com.blankj.utilcode.util.LogUtils;
+import com.blankj.utilcode.util.SPUtils;
+import com.blankj.utilcode.util.StringUtils;
+import com.blankj.utilcode.util.ToastUtils;
+import com.fission.wear.sdk.v2.bean.DiskSpaceInfo;
+import com.fission.wear.sdk.v2.constant.SpKey;
+import com.lw.commonres.R;
+import com.lw.commonres.databinding.PublicLayoutTitleBinding;
+import com.lw.commonsdk.base.BaseRequestActivity;
+import com.lw.commonsdk.constants.Constant;
+import com.lw.commonsdk.contracts.DeviceContract;
+import com.lw.commonsdk.dialog.CustomPopupWindow;
+import com.lw.commonsdk.event.ProgressEvent;
+import com.lw.commonsdk.event.kt.CustomStatisticalEvent;
+import com.lw.commonsdk.interfaces.Callback;
+import com.lw.commonsdk.sdk.FissionSdk;
+import com.lw.commonsdk.sdk.SdkManager;
+import com.lw.commonsdk.utils.SharedPreferencesUtil;
+import com.lw.module_device.databinding.DeviceActivityUpgradeBinding;
+import com.polidea.rxandroidble2.RxBleAdapterStateObservable;
+import io.reactivex.Flowable;
+import io.reactivex.android.schedulers.AndroidSchedulers;
+import io.reactivex.disposables.Disposable;
+import io.reactivex.functions.Consumer;
+import java.util.concurrent.TimeUnit;
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
+
+/* JADX INFO: loaded from: classes6.dex */
+public class DeviceUpgradeActivity extends BaseRequestActivity<DeviceActivityUpgradeBinding, PublicLayoutTitleBinding, DeviceContract.Presenter> implements DeviceContract.View {
+    private int lastProgress;
+    private CustomPopupWindow mCustomTipPopupWindow;
+    private Disposable mDisposable;
+    private RxBleAdapterStateObservable mRxBleAdapterStateObservable;
+    private int mUpgradeState = 0;
+    private long otaFileSize = 0;
+
+    static /* synthetic */ void lambda$initialize$3(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$syncOutTime$5(Throwable th) throws Exception {
+    }
+
+    @Override // com.lw.commonsdk.base.BaseActivity
+    protected boolean useEventBus() {
+        return true;
+    }
+
+    @Override // com.lw.commonsdk.base.BaseRequestActivity
+    public int getTitleLayoutRes() {
+        return R.layout.public_layout_title;
+    }
+
+    /* JADX INFO: Access modifiers changed from: protected */
+    @Override // com.lw.commonsdk.base.BaseRequestActivity
+    public PublicLayoutTitleBinding getTitleViewBinding() {
+        return PublicLayoutTitleBinding.inflate(getLayoutInflater());
+    }
+
+    /* JADX INFO: Access modifiers changed from: protected */
+    @Override // com.lw.commonsdk.base.BaseActivity
+    public DeviceActivityUpgradeBinding getViewBinding() {
+        return DeviceActivityUpgradeBinding.inflate(getLayoutInflater());
+    }
+
+    @Override // com.lw.commonsdk.base.BaseActivity
+    protected void initialize(Bundle bundle) {
+        this.otaFileSize = SharedPreferencesUtil.getInstance().getNewVersionSize();
+        ((PublicLayoutTitleBinding) this.mTitleBinding).tvTitle.setText(R.string.public_device_update);
+        ((PublicLayoutTitleBinding) this.mTitleBinding).ivBack.setOnClickListener(new View.OnClickListener() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity$$ExternalSyntheticLambda1
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                this.f$0.m7821xc93e63e6(view);
+            }
+        });
+        ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setText(R.string.public_start_upgrade);
+        ((DeviceActivityUpgradeBinding) this.mBinding).tvUpgradeVersion.setText(StringUtils.getString(R.string.public_version, SharedPreferencesUtil.getInstance().getSdkType() == 5 ? SharedPreferencesUtil.getInstance().getOtherNewVersion() : SharedPreferencesUtil.getInstance().getNewVersion()));
+        ((DeviceActivityUpgradeBinding) this.mBinding).progressBar.setMaxProgress(100);
+        String stringExtra = getIntent().getStringExtra(Constant.EXT_UPGRADE_CONTENT);
+        if (StringUtils.isEmpty(stringExtra)) {
+            ((DeviceActivityUpgradeBinding) this.mBinding).tvUpgradeContentTitle.setVisibility(8);
+        }
+        ((DeviceActivityUpgradeBinding) this.mBinding).tvUpgradeContent.setText(stringExtra);
+        ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setOnClickListener(new View.OnClickListener() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity$$ExternalSyntheticLambda2
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                this.f$0.m7822x56791567(view);
+            }
+        });
+        RxBleAdapterStateObservable rxBleAdapterStateObservable = new RxBleAdapterStateObservable(this);
+        this.mRxBleAdapterStateObservable = rxBleAdapterStateObservable;
+        rxBleAdapterStateObservable.subscribe(new Consumer() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity$$ExternalSyntheticLambda3
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                this.f$0.m7823xe3b3c6e8((RxBleAdapterStateObservable.BleAdapterState) obj);
+            }
+        }, new Consumer() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity$$ExternalSyntheticLambda4
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                DeviceUpgradeActivity.lambda$initialize$3((Throwable) obj);
+            }
+        });
+        if (SdkManager.getInstance().isSupportConfig(49, new String[0])) {
+            setCallback();
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$initialize$0$com-lw-module_device-activity-DeviceUpgradeActivity, reason: not valid java name */
+    /* synthetic */ void m7821xc93e63e6(View view) {
+        onBackPressed();
+    }
+
+    /* JADX INFO: renamed from: lambda$initialize$1$com-lw-module_device-activity-DeviceUpgradeActivity, reason: not valid java name */
+    /* synthetic */ void m7822x56791567(View view) {
+        LogUtils.d("通讯状态：" + SdkManager.getInstance().isSyncData() + "\n更新状态：" + this.mUpgradeState);
+        if (this.mUpgradeState == 2) {
+            onBackPressed();
+            return;
+        }
+        if (SharedPreferencesUtil.getInstance().getConnectState() != 1) {
+            ToastUtils.showLong(StringUtils.getString(R.string.public_device_disconnected));
+        } else if (SharedPreferencesUtil.getInstance().getSdkType() == 2 && SdkManager.getInstance().isSupportConfig(49, new String[0])) {
+            SdkManager.getInstance().getDiskSpaceInfo();
+        } else {
+            startUpgrade(0L);
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$initialize$2$com-lw-module_device-activity-DeviceUpgradeActivity, reason: not valid java name */
+    /* synthetic */ void m7823xe3b3c6e8(RxBleAdapterStateObservable.BleAdapterState bleAdapterState) throws Exception {
+        if (bleAdapterState.isUsable() || ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.isEnabled()) {
+            return;
+        }
+        onEvent(new ProgressEvent(2, 201, R.string.public_update_fail, 0));
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void startUpgrade(long j2) {
+        int i2 = this.mUpgradeState;
+        if (i2 == 0 || i2 == 3) {
+            if (SharedPreferencesUtil.getInstance().getConnectState() != 1) {
+                ToastUtils.showLong(StringUtils.getString(R.string.public_device_disconnected));
+                return;
+            }
+            if (SharedPreferencesUtil.getInstance().getSdkType() == 2 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && !FissionSdk.getInstance().isSppConnect()) {
+                showTipWindow(StringUtils.getString(R.string.public_bt_connect_error));
+                return;
+            }
+            if (SdkManager.getInstance().isSyncData() && this.mUpgradeState != 2) {
+                ToastUtils.showLong(R.string.public_the_watch_is_syncing_other_data);
+                return;
+            }
+            if (SharedPreferencesUtil.getInstance().getSdkType() == 2) {
+                FissionSdk.getInstance().setSynchronizing(2, true);
+            }
+            ((DeviceActivityUpgradeBinding) this.mBinding).tvInstallProgress.setVisibility(0);
+            ((DeviceActivityUpgradeBinding) this.mBinding).tvInstallProgress.setText(StringUtils.getString(R.string.public_install_update_file));
+            ((DeviceActivityUpgradeBinding) this.mBinding).progressBar.setProgress(0);
+            ((DeviceContract.Presenter) this.mRequestPresenter).upDateVersion(this, SharedPreferencesUtil.getInstance().getUpdateVersionUrl(), SharedPreferencesUtil.getInstance().getOtaType() == 5 ? 13 : 2, true, j2, null);
+            getWindow().addFlags(128);
+            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setEnabled(false);
+            ((PublicLayoutTitleBinding) this.mTitleBinding).ivBack.setEnabled(false);
+            ((DeviceActivityUpgradeBinding) this.mBinding).tvProgress.setText(StringUtils.getString(R.string.public_downloading2));
+            ((DeviceActivityUpgradeBinding) this.mBinding).tvProgress.setTextColor(getResources().getColor(R.color.public_text_black));
+            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setBackgroundResource(R.drawable.public_shape_gray_25dp);
+            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setTextColor(getResources().getColor(R.color.public_white));
+            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setText(R.string.public_upgrade_loading);
+            ((DeviceActivityUpgradeBinding) this.mBinding).ivProgress.setImageResource(R.mipmap.ic_upgrade_inprogress);
+            this.mUpgradeState = 1;
+        }
+    }
+
+    private void syncOutTime() {
+        this.mDisposable = Flowable.timer(SharedPreferencesUtil.getInstance().getOtaType() == 5 ? 300000L : 15000L, TimeUnit.MILLISECONDS).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity$$ExternalSyntheticLambda6
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) {
+                EventBus.getDefault().post(new ProgressEvent(2, 201, R.string.public_update_fail, 0));
+            }
+        }, new Consumer() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity$$ExternalSyntheticLambda7
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                DeviceUpgradeActivity.lambda$syncOutTime$5((Throwable) obj);
+            }
+        });
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onEvent(ProgressEvent progressEvent) {
+        if (progressEvent.getType() == 2) {
+            int content = progressEvent.getContent();
+            int code = progressEvent.getCode();
+            if (code != 205) {
+                switch (code) {
+                    case 200:
+                        if (progressEvent.getHttpType() == 2) {
+                            this.lastProgress = 0;
+                            ((DeviceActivityUpgradeBinding) this.mBinding).tvProgress.setText("0%");
+                            ((DeviceActivityUpgradeBinding) this.mBinding).progressBar.setProgress(0);
+                        } else {
+                            this.mUpgradeState = 2;
+                            ((DeviceActivityUpgradeBinding) this.mBinding).tvInstallProgress.setVisibility(4);
+                            ((DeviceActivityUpgradeBinding) this.mBinding).tvProgress.setText("100%");
+                            ((DeviceActivityUpgradeBinding) this.mBinding).progressBar.setProgress(100);
+                            this.lastProgress = content;
+                            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setEnabled(true);
+                            ((PublicLayoutTitleBinding) this.mTitleBinding).ivBack.setEnabled(true);
+                            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setText(R.string.public_update_complete);
+                            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setBackgroundResource(R.drawable.public_shape_round_primary_25);
+                            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setTextColor(getResources().getColor(R.color.public_white));
+                            dispose();
+                            ((DeviceActivityUpgradeBinding) this.mBinding).ivProgress.setImageResource(R.mipmap.ic_upgrade_finish);
+                            getWindow().clearFlags(128);
+                            EventBus.getDefault().post(new CustomStatisticalEvent(1));
+                            SharedPreferencesUtil.getInstance().setDeviceVersion(SharedPreferencesUtil.getInstance().getNewVersion());
+                            SharedPreferencesUtil.getInstance().setOtherDeviceVersion(SharedPreferencesUtil.getInstance().getOtherNewVersion());
+                            if (SharedPreferencesUtil.getInstance().getSdkType() != 5) {
+                                SdkManager.getInstance().connectDevice(SharedPreferencesUtil.getInstance().getBluetoothAddress(), false, false);
+                            }
+                        }
+                        break;
+                    case 202:
+                        if (content > this.lastProgress) {
+                            dispose();
+                            syncOutTime();
+                            if (progressEvent.getTotalPackage() <= 0) {
+                                ((DeviceActivityUpgradeBinding) this.mBinding).tvInstallProgress.setText(StringUtils.getString(R.string.public_install_update_file) + "(0/1)");
+                            } else {
+                                ((DeviceActivityUpgradeBinding) this.mBinding).tvInstallProgress.setText(StringUtils.getString(R.string.public_install_update_file) + "(" + progressEvent.getCurrentPackage() + "/" + progressEvent.getTotalPackage() + ")");
+                            }
+                            ((DeviceActivityUpgradeBinding) this.mBinding).tvProgress.setText(progressEvent.getHttpType() == 2 ? StringUtils.getString(R.string.public_downloading2) : content + "%");
+                            ((DeviceActivityUpgradeBinding) this.mBinding).progressBar.setProgress(content);
+                            this.lastProgress = content;
+                            break;
+                        }
+                        break;
+                }
+                return;
+            }
+            this.lastProgress = 0;
+            this.mUpgradeState = 3;
+            FissionSdk.getInstance().setSynchronizing(2, false);
+            ((DeviceActivityUpgradeBinding) this.mBinding).tvInstallProgress.setVisibility(4);
+            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setEnabled(true);
+            ((PublicLayoutTitleBinding) this.mTitleBinding).ivBack.setEnabled(true);
+            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setText(R.string.public_again_upgrade);
+            ((DeviceActivityUpgradeBinding) this.mBinding).tvProgress.setTextColor(ColorUtils.getColor(R.color.public_red));
+            ((DeviceActivityUpgradeBinding) this.mBinding).tvProgress.setText(getString(R.string.public_update_fail));
+            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setBackgroundResource(R.drawable.public_shape_round_primary_25);
+            ((DeviceActivityUpgradeBinding) this.mBinding).bottom.btnKeep.setTextColor(getResources().getColor(R.color.public_white));
+            ((DeviceActivityUpgradeBinding) this.mBinding).ivProgress.setImageResource(R.mipmap.ic_upgrade_ready);
+            dispose();
+            getWindow().clearFlags(128);
+            if (progressEvent.getCode() == 201) {
+                if (progressEvent.getContent() == R.string.public_insufficient_watch_storage_please_delete_some_watch_faces_and_try_again) {
+                    showTipWindow(getString(R.string.public_insufficient_watch_storage_please_delete_some_watch_faces_and_try_again));
+                    this.otaFileSize = progressEvent.getFileSize();
+                    SharedPreferencesUtil.getInstance().setNewVersionSize(this.otaFileSize);
+                } else {
+                    ToastUtils.showLong(content);
+                }
+            } else {
+                showTipWindow(StringUtils.getString(content));
+            }
+            if (SharedPreferencesUtil.getInstance().getSdkType() == 14) {
+                SdkManager.getInstance().connectDevice(SharedPreferencesUtil.getInstance().getBluetoothAddress(), false, false);
+            }
+        }
+    }
+
+    private void dispose() {
+        this.mRxBleAdapterStateObservable = null;
+        Disposable disposable = this.mDisposable;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+    }
+
+    @Override // com.lw.commonsdk.base.BaseActivity, androidx.appcompat.app.AppCompatActivity, androidx.fragment.app.FragmentActivity, android.app.Activity
+    protected void onDestroy() {
+        super.onDestroy();
+        dispose();
+    }
+
+    @Override // android.app.Activity, android.view.KeyEvent.Callback
+    public boolean onKeyUp(int i2, KeyEvent keyEvent) {
+        if (i2 == 4 && keyEvent.getAction() == 1) {
+            if (this.mUpgradeState != 1) {
+                finish();
+            }
+            return true;
+        }
+        return super.onKeyUp(i2, keyEvent);
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void showTipWindow(final String str) {
+        CustomPopupWindow customPopupWindow = this.mCustomTipPopupWindow;
+        if (customPopupWindow != null && customPopupWindow.isShowing()) {
+            this.mCustomTipPopupWindow.dismiss();
+        }
+        CustomPopupWindow customPopupWindowBuild = CustomPopupWindow.builder().contentView(CustomPopupWindow.inflateView(this, R.layout.public_hint_popup)).customListener(new CustomPopupWindow.CustomPopupWindowListener() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity$$ExternalSyntheticLambda5
+            @Override // com.lw.commonsdk.dialog.CustomPopupWindow.CustomPopupWindowListener
+            public final void initPopupView(View view) {
+                this.f$0.m7825x6ee21ab1(str, view);
+            }
+        }).isOutsideTouch(true).isHeightWrap(false).isWidthWrap(false).build();
+        this.mCustomTipPopupWindow = customPopupWindowBuild;
+        customPopupWindowBuild.show();
+    }
+
+    /* JADX INFO: renamed from: lambda$showTipWindow$7$com-lw-module_device-activity-DeviceUpgradeActivity, reason: not valid java name */
+    /* synthetic */ void m7825x6ee21ab1(String str, View view) {
+        TextView textView = (TextView) view.findViewById(R.id.tv_ok);
+        ((TextView) view.findViewById(R.id.tv_message)).setText(str);
+        textView.setOnClickListener(new View.OnClickListener() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity$$ExternalSyntheticLambda0
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view2) {
+                this.f$0.m7824xe1a76930(view2);
+            }
+        });
+    }
+
+    /* JADX INFO: renamed from: lambda$showTipWindow$6$com-lw-module_device-activity-DeviceUpgradeActivity, reason: not valid java name */
+    /* synthetic */ void m7824xe1a76930(View view) {
+        this.mCustomTipPopupWindow.dismiss();
+    }
+
+    private void setCallback() {
+        FissionSdk.getInstance().setCallback(new Callback() { // from class: com.lw.module_device.activity.DeviceUpgradeActivity.1
+            @Override // com.lw.commonsdk.interfaces.Callback
+            public void renderDiskSpaceInfo(DiskSpaceInfo diskSpaceInfo) {
+                long totalSystemSpace = diskSpaceInfo.getTotalSystemSpace();
+                long usedSystemSpace = diskSpaceInfo.getUsedSystemSpace() + diskSpaceInfo.getUsedMedia() + diskSpaceInfo.getUsedJsAppSpace() + diskSpaceInfo.getUsedDialSpace();
+                if (DeviceUpgradeActivity.this.mUpgradeState == 0 || DeviceUpgradeActivity.this.mUpgradeState == 3) {
+                    if (DeviceUpgradeActivity.this.otaFileSize <= 0) {
+                        LogUtils.d("otaFileSize", "otaFileSize is zero,Get the fileSize after downloading the file");
+                        DeviceUpgradeActivity.this.startUpgrade(totalSystemSpace - usedSystemSpace);
+                    } else if (totalSystemSpace - usedSystemSpace > DeviceUpgradeActivity.this.otaFileSize * 2) {
+                        DeviceUpgradeActivity.this.startUpgrade(0L);
+                    } else {
+                        DeviceUpgradeActivity deviceUpgradeActivity = DeviceUpgradeActivity.this;
+                        deviceUpgradeActivity.showTipWindow(deviceUpgradeActivity.getString(R.string.public_insufficient_storage_on_the_watch_please_delete_some_content_on_the_watch_and_try_again));
+                    }
+                }
+            }
+        });
+    }
+}
