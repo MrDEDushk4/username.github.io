@@ -1,0 +1,3448 @@
+package com.lw.commonsdk.sdk;
+
+import android.app.ActivityManager;
+import android.app.Application;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.os.Process;
+import android.provider.CallLog;
+import android.provider.ContactsContract;
+import androidx.core.app.ActivityCompat;
+import androidx.exifinterface.media.ExifInterface;
+import cn.hutool.core.text.CharSequenceUtil;
+import cn.wandersnail.bluetooth.BTManager;
+import com.blankj.utilcode.util.FileUtils;
+import com.blankj.utilcode.util.LogUtils;
+import com.blankj.utilcode.util.SPUtils;
+import com.blankj.utilcode.util.StringUtils;
+import com.blankj.utilcode.util.TimeUtils;
+import com.blankj.utilcode.util.ToastUtils;
+import com.blankj.utilcode.util.ZipUtils;
+import com.coolble.bluetoothProfile.BleProfileManager;
+import com.coolble.bluetoothProfile.model.ConnectOption;
+import com.coolble.bluetoothProfile.tools.CoolLogger;
+import com.fission.wear.sdk.v2.FissionSdkBleManage;
+import com.fission.wear.sdk.v2.bean.BloodComponentPara;
+import com.fission.wear.sdk.v2.bean.BloodPressurePara;
+import com.fission.wear.sdk.v2.bean.BloodSugarComponentPara;
+import com.fission.wear.sdk.v2.bean.MusicConfig;
+import com.fission.wear.sdk.v2.bean.NfcCardInfo;
+import com.fission.wear.sdk.v2.constant.FissionConstant;
+import com.fission.wear.sdk.v2.constant.SpKey;
+import com.fission.wear.sdk.v2.parse.HiSiliconSppCmdID;
+import com.fission.wear.sdk.v2.utils.FissionCustomDialUtil;
+import com.fission.wear.sdk.v2.utils.HiSiliconFileTransferUtils;
+import com.htsmart.wristband2.WristbandApplication;
+import com.htsmart.wristband2.WristbandManager;
+import com.htsmart.wristband2.bean.ConnectionError;
+import com.htsmart.wristband2.bean.DialBinInfo;
+import com.htsmart.wristband2.bean.WristbandNotification;
+import com.htsmart.wristband2.bean.config.FunctionConfig;
+import com.htsmart.wristband2.bean.config.NotificationConfig;
+import com.htsmart.wristband2.bean.config.WomenHealthyConfig;
+import com.htsmart.wristband2.exceptions.AuthenticatedException;
+import com.htsmart.wristband2.utils.WristbandLog;
+import com.lw.commonres.R;
+import com.lw.commonsdk.C;
+import com.lw.commonsdk.LinWearApplication;
+import com.lw.commonsdk.constants.Constant;
+import com.lw.commonsdk.contracts.CommonContract;
+import com.lw.commonsdk.contracts.bluetooth.BluetoothContract;
+import com.lw.commonsdk.entities.ContactsEntity;
+import com.lw.commonsdk.entities.DialCustomEntity;
+import com.lw.commonsdk.entities.WeatherEntity;
+import com.lw.commonsdk.entities.kt.AppDetailsEntity;
+import com.lw.commonsdk.entities.kt.RingtoneEntity;
+import com.lw.commonsdk.event.AlarmEvent;
+import com.lw.commonsdk.event.ConnectedStateEvent;
+import com.lw.commonsdk.event.DeviceEvent;
+import com.lw.commonsdk.event.ProgressEvent;
+import com.lw.commonsdk.event.RefreshEvent;
+import com.lw.commonsdk.event.SportRealTimeStatusEvent;
+import com.lw.commonsdk.event.SyncDataEvent;
+import com.lw.commonsdk.gen.AlarmEntity;
+import com.lw.commonsdk.gen.CommonConfigEntity;
+import com.lw.commonsdk.gen.CommonConfigEntityDao;
+import com.lw.commonsdk.gen.DbManager;
+import com.lw.commonsdk.gen.ScheduleEntity;
+import com.lw.commonsdk.gen.SportEntity;
+import com.lw.commonsdk.interfaces.Callback;
+import com.lw.commonsdk.models.DeviceModel;
+import com.lw.commonsdk.models.kt.MultimediaModel;
+import com.lw.commonsdk.notification.CustomNotificationListenerService;
+import com.lw.commonsdk.sdk.kt.DwSdk;
+import com.lw.commonsdk.sdk.kt.VpSdk;
+import com.lw.commonsdk.sdk.kt.WkSdk;
+import com.lw.commonsdk.utils.BleMessageQueue;
+import com.lw.commonsdk.utils.DateUtil;
+import com.lw.commonsdk.utils.EmojiUtil;
+import com.lw.commonsdk.utils.LinWearUtil;
+import com.lw.commonsdk.utils.SharedPreferencesUtil;
+import com.lw.commonsdk.utils.StepsUtil;
+import com.polidea.rxandroidble2.RxBleClient;
+import com.polidea.rxandroidble2.RxBleDevice;
+import com.polidea.rxandroidble2.exceptions.BleScanException;
+import com.polidea.rxandroidble2.scan.ScanFilter;
+import com.polidea.rxandroidble2.scan.ScanResult;
+import com.polidea.rxandroidble2.scan.ScanSettings;
+import com.realsil.sdk.core.logger.Logger;
+import com.realsil.sdk.core.logger.ZLogger;
+import com.szfission.wear.sdk.bean.HardWareInfo;
+import com.szfission.wear.sdk.util.RxTimerUtil;
+import com.veepoo.protocol.model.enums.ESex;
+import com.veepoo.protocol.model.enums.HealthRemindType;
+import com.yc.pedometer.dial.PicUtils;
+import com.yc.pedometer.sdk.BLEServiceOperate;
+import com.yc.pedometer.sdk.BluetoothLeService;
+import com.yc.pedometer.sdk.ServiceStatusCallback;
+import com.yc.pedometer.sdk.UTESQLOperate;
+import com.yc.pedometer.sdk.UTESQLiteHelper;
+import com.yc.pedometer.sdk.WriteCommandToBLE;
+import com.yc.pedometer.update.Updates;
+import com.yc.pedometer.utils.BandLanguageUtil;
+import com.yc.pedometer.utils.GetFunctionList;
+import com.yc.pedometer.utils.SPUtil;
+import com.zjw.zhbraceletsdk.service.ZhBraceletService;
+import io.reactivex.Flowable;
+import io.reactivex.Observable;
+import io.reactivex.ObservableEmitter;
+import io.reactivex.ObservableOnSubscribe;
+import io.reactivex.Observer;
+import io.reactivex.android.schedulers.AndroidSchedulers;
+import io.reactivex.disposables.Disposable;
+import io.reactivex.functions.Action;
+import io.reactivex.functions.Consumer;
+import io.reactivex.functions.Function;
+import io.reactivex.schedulers.Schedulers;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.greendao.query.WhereCondition;
+
+/* JADX INFO: loaded from: classes6.dex */
+public class SdkManager {
+    private static final int SCAN_REQUEST_CODE = 42;
+    private static SdkManager mSdkManager;
+    private boolean isEndSport;
+    private boolean isFirstConnection;
+    private boolean isMissCall;
+    private boolean isScreen;
+    private BLEServiceOperate mBLEServiceOperate;
+    private BleMessageQueue mBleMessageQueue;
+    private BluetoothAdapter mBluetoothAdapter;
+    private BluetoothLeService mBluetoothLeService;
+    private Calendar mCalendar;
+    private int mConnectionState;
+    private Context mContext;
+    private Disposable mCreateDialDisposable;
+    private DialBinInfo mDialBinInfo;
+    private Disposable mDialInfoDisposable;
+    private Calendar mEndCalendar;
+    private Disposable mPhoneStateDisposable;
+    private Disposable mRetryDisposable;
+    private Disposable mScanCountdownDisposable;
+    private Disposable mScanDisposable;
+    private int mSportType;
+    private Calendar mStartCalendar;
+    private Disposable mSyncData;
+    private Disposable mSyncStateDisposable;
+    private UTESQLOperate mUTESQLOperate;
+    private Disposable mUpdateAlarmDisposable;
+    private Updates mUpdates;
+    private WristbandManager mWristbandManager;
+    private WristbandNotification mWristbandNotification;
+    private WriteCommandToBLE mWriteCommand;
+    private ZhBraceletService mZhBraceletService;
+    private int type;
+    private boolean isUpdate = true;
+    private int searchCount = 0;
+    private int retryCount = 0;
+    private int noSearchCount = 0;
+    private boolean isSearched = false;
+    private int reconnectInterval = 0;
+    private long lastReconnectTime = 0;
+    private int lastState = 0;
+    private long lastTime = 0;
+    private String lastPhoneNum = "";
+    int retryPushNum = 0;
+
+    static /* synthetic */ void lambda$connectDevice$11(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$connectDevice$13(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$connectState$9(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$getDeviceId$43(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$searchConnection$16(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$searchDevice$4(Boolean bool) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$syncData$21(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$syncDeviceData$23(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$syncDeviceData$25(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$syncDeviceData$27(Throwable th) throws Exception {
+    }
+
+    public static SdkManager getInstance() {
+        if (mSdkManager == null) {
+            synchronized (SdkManager.class) {
+                if (mSdkManager == null) {
+                    mSdkManager = new SdkManager();
+                }
+            }
+        }
+        return mSdkManager;
+    }
+
+    public void init(Application application, int type) {
+        this.mContext = application;
+        this.type = type;
+        this.mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+        ZLogger.setLogger(new Logger() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda5
+            @Override // com.realsil.sdk.core.logger.Logger
+            public final void log(int i2, String str, String str2) {
+                LogUtils.d("RTK\nTag:" + str + "content:" + (i2 + 1) + str2);
+            }
+        });
+        if (type == 1) {
+            if (this.mWristbandManager == null) {
+                WristbandApplication.init(application);
+                WristbandApplication.setDebugEnable(false);
+                this.mWristbandManager = WristbandApplication.getWristbandManager();
+                WristbandLog.setLogger(new WristbandLog.Logger() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda6
+                    @Override // com.htsmart.wristband2.utils.WristbandLog.Logger
+                    public final void log(int i2, String str, String str2) {
+                        SdkManager.lambda$init$1(i2, str, str2);
+                    }
+                });
+                receiveMessage();
+                return;
+            }
+            return;
+        }
+        if (type == 2) {
+            FissionSdkBleManage.getInstance().setDebug(false);
+            FissionSdkBleManage.getInstance().setLogLevel(3);
+            FissionSdk.getInstance().init(application);
+            receiveMessage();
+            return;
+        }
+        if (type == 3) {
+            if (this.mZhBraceletService == null) {
+                if (this.mBleMessageQueue == null) {
+                    this.mBleMessageQueue = new BleMessageQueue(this.mContext);
+                }
+                LinWearApplication.getInstance().openBleService();
+                return;
+            }
+            return;
+        }
+        if (type == 4) {
+            if (this.mBleMessageQueue == null) {
+                this.mBleMessageQueue = new BleMessageQueue(this.mContext);
+            }
+            BleProfileManager.get().init(application.getApplicationContext());
+            CoolLogger.setDebug(false);
+            receiveMessage();
+            return;
+        }
+        if (type == 5) {
+            this.mWriteCommand = WriteCommandToBLE.getInstance(application.getApplicationContext());
+            if (this.mBleMessageQueue == null) {
+                this.mBleMessageQueue = new BleMessageQueue(this.mContext);
+            }
+            this.mBLEServiceOperate = BLEServiceOperate.getInstance(this.mContext.getApplicationContext());
+            UTESdk.getInstance().setICallback(true);
+            this.mUTESQLOperate = UTESQLOperate.getInstance(this.mContext);
+            if (SPUtil.getInstance(this.mContext).getBleConnectStatus()) {
+                return;
+            }
+            this.mBLEServiceOperate.setServiceStatusCallback(new ServiceStatusCallback() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda7
+                @Override // com.yc.pedometer.sdk.ServiceStatusCallback
+                public final void OnServiceStatuslt(int i2) {
+                    this.f$0.m7594lambda$init$2$comlwcommonsdksdkSdkManager(i2);
+                }
+            });
+            com.yc.pedometer.utils.LogUtils.setLogEnable(false);
+            return;
+        }
+        if (type == 11) {
+            VpSdk.getInstance().init(this.mContext);
+            receiveMessage();
+        } else if (type == 12) {
+            WkSdk.getInstance().init(this.mContext);
+            receiveMessage();
+        } else {
+            if (type != 14) {
+                return;
+            }
+            DwSdk.getInstance().init(this.mContext);
+            receiveMessage();
+        }
+    }
+
+    static /* synthetic */ void lambda$init$1(int i2, String str, String str2) {
+        if (i2 == 6) {
+            LogUtils.d("TB\nTag:" + str + "content:" + str2);
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$init$2$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ void m7594lambda$init$2$comlwcommonsdksdkSdkManager(int i2) {
+        LogUtils.d("clx", "----------初始化完成，准备监听");
+        this.mBluetoothLeService = this.mBLEServiceOperate.getBleService();
+        UTESdk.getInstance().addOxygenListener(this.mBluetoothLeService);
+        UTESdk.getInstance().addOnlineDialListener(this.mContext, this.mWriteCommand, this.mBluetoothLeService);
+    }
+
+    public void searchDevice(final List<String> deviceName, RxBleClient rxBleClient, Callback callback) {
+        ArrayList arrayList = new ArrayList();
+        ArrayList arrayList2 = new ArrayList();
+        this.mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+        Observable.fromCallable(new Callable() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda29
+            @Override // java.util.concurrent.Callable
+            public final Object call() {
+                return this.f$0.m7598lambda$searchDevice$3$comlwcommonsdksdkSdkManager(deviceName);
+            }
+        }).subscribeOn(Schedulers.io()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda30
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                SdkManager.lambda$searchDevice$4((Boolean) obj);
+            }
+        }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda31
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) {
+                LogUtils.d("获取已配对设备异常：" + ((Throwable) obj));
+            }
+        });
+        startBleScan(deviceName, arrayList, arrayList2, rxBleClient, callback);
+    }
+
+    /* JADX INFO: renamed from: lambda$searchDevice$3$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ Boolean m7598lambda$searchDevice$3$comlwcommonsdksdkSdkManager(List list) throws Exception {
+        removeBondedSupportedDevices(list);
+        return true;
+    }
+
+    private void removeBondedSupportedDevices(List<String> deviceName) {
+        Set<BluetoothDevice> bondedDevices;
+        try {
+            if (this.mBluetoothAdapter == null) {
+                this.mBluetoothAdapter = BluetoothAdapter.getDefaultAdapter();
+            }
+            BluetoothAdapter bluetoothAdapter = this.mBluetoothAdapter;
+            if (bluetoothAdapter != null && (bondedDevices = bluetoothAdapter.getBondedDevices()) != null && !bondedDevices.isEmpty() && deviceName != null && !deviceName.isEmpty()) {
+                LinkedHashSet<String> linkedHashSet = new LinkedHashSet(deviceName);
+                LinkedHashSet linkedHashSet2 = new LinkedHashSet();
+                for (BluetoothDevice bluetoothDevice : bondedDevices) {
+                    String name = bluetoothDevice.getName();
+                    if (!StringUtils.isEmpty(name)) {
+                        for (String str : linkedHashSet) {
+                            if (!StringUtils.isEmpty(str) && name.contains(str)) {
+                                String address = bluetoothDevice.getAddress();
+                                if (!linkedHashSet2.add(address)) {
+                                    break;
+                                }
+                                try {
+                                    BTManager.getInstance().removeBond(address);
+                                    LogUtils.d("wl", "removeBond " + address);
+                                    break;
+                                } catch (Exception e2) {
+                                    LogUtils.d("removeBond failed: " + address + CharSequenceUtil.SPACE + e2);
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception e3) {
+            LogUtils.d("获取已配对设备异常：" + e3);
+        }
+    }
+
+    private void startBleScan(final List<String> deviceName, final List<DeviceModel> deviceModels, final List<String> resultDevice, RxBleClient rxBleClient, final Callback callback) {
+        ScanSettings scanSettingsBuild = new ScanSettings.Builder().setScanMode(2).setCallbackType(1).build();
+        Disposable disposable = this.mScanDisposable;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+        this.mScanDisposable = rxBleClient.scanBleDevices(scanSettingsBuild, new ScanFilter[0]).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda10
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                SdkManager.lambda$startBleScan$6(deviceName, resultDevice, deviceModels, callback, (ScanResult) obj);
+            }
+        }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda12
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                SdkManager.lambda$startBleScan$7((Throwable) obj);
+            }
+        });
+    }
+
+    static /* synthetic */ void lambda$startBleScan$6(List list, List list2, List list3, Callback callback, ScanResult scanResult) throws Exception {
+        RxBleDevice bleDevice = scanResult.getBleDevice();
+        String name = bleDevice.getName();
+        byte[] bytes = scanResult.getScanRecord().getBytes();
+        if (name != null) {
+            Iterator it2 = list.iterator();
+            while (it2.hasNext()) {
+                String str = (String) it2.next();
+                if (name.contains(str) && !list2.contains(bleDevice.getMacAddress())) {
+                    DeviceModel deviceModel = new DeviceModel();
+                    deviceModel.setWatchType(name);
+                    deviceModel.setMacAddress(bleDevice.getMacAddress());
+                    deviceModel.setAdapterNum(LinWearUtil.parseDeviceAdapter(bytes));
+                    deviceModel.setJsi(LinWearUtil.parseDeviceJsi(bytes));
+                    deviceModel.setSdkType(LinWearUtil.parseDeviceSdkType(bytes));
+                    deviceModel.setSignal(scanResult.getRssi());
+                    LogUtils.d("deviceModel:" + deviceModel + "\n后台配置设备：" + str);
+                    list2.add(bleDevice.getMacAddress());
+                    int i2 = 0;
+                    while (true) {
+                        if (i2 >= list3.size()) {
+                            i2 = -1;
+                            break;
+                        } else if (((DeviceModel) list3.get(i2)).getMacAddress().equals(scanResult.getBleDevice().getMacAddress())) {
+                            break;
+                        } else {
+                            i2++;
+                        }
+                    }
+                    if (i2 == -1) {
+                        callback.onCompleteScan(0, deviceModel);
+                        return;
+                    } else {
+                        callback.onCompleteScan(i2, deviceModel);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    static /* synthetic */ void lambda$startBleScan$7(Throwable th) throws Exception {
+        try {
+            LogUtils.file(C.LOG_FIND_DEVICE_ERROR, th.toString());
+            int reason = ((BleScanException) th).getReason();
+            if (reason == 4) {
+                EventBus.getDefault().post(new RefreshEvent(17, true));
+            } else {
+                if (reason != 2147483646) {
+                    return;
+                }
+                ToastUtils.showLong(R.string.public_please_try_again_later);
+            }
+        } catch (Exception e2) {
+            LogUtils.e("------搜索设备：" + th + "获取异常类型：" + e2);
+        }
+    }
+
+    public void stopSearch() {
+        Disposable disposable = this.mScanDisposable;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+        this.mScanDisposable = null;
+        Disposable disposable2 = this.mScanCountdownDisposable;
+        if (disposable2 != null) {
+            disposable2.dispose();
+        }
+        this.mScanCountdownDisposable = null;
+    }
+
+    public void connectState(final Callback callback) {
+        if (this.type == 1) {
+            this.mWristbandManager.observerConnectionError().subscribeOn(Schedulers.newThread()).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda23
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    SdkManager.lambda$connectState$8(callback, (ConnectionError) obj);
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda24
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    SdkManager.lambda$connectState$9((Throwable) obj);
+                }
+            });
+        }
+    }
+
+    static /* synthetic */ void lambda$connectState$8(Callback callback, ConnectionError connectionError) throws Exception {
+        Throwable throwable = connectionError.getThrowable();
+        if (throwable instanceof AuthenticatedException) {
+            callback.isRebinding(((AuthenticatedException) throwable).getReason());
+        }
+    }
+
+    public void connectDevice(final String address, final boolean isBind, boolean isJsi) {
+        int ageByBirthday;
+        if (StringUtils.isEmpty(address)) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 31 || ActivityCompat.checkSelfPermission(this.mContext, "android.permission.BLUETOOTH_CONNECT") == 0) {
+            this.isFirstConnection = isBind;
+            int i2 = this.type;
+            if (i2 == 11) {
+                LogUtils.d("开始连接设备---维亿魄" + address);
+                deviceState(null);
+                VpSdk.getInstance().connectDevice(address, isBind);
+                return;
+            }
+            if (i2 == 12) {
+                LogUtils.d("开始连接设备---微克" + address);
+                WkSdk.getInstance().connectDevice(address, isBind);
+                return;
+            }
+            if (i2 != 14) {
+                switch (i2) {
+                    case 1:
+                        LogUtils.d("clx", "开始连接设备...TB_SDK");
+                        if (!this.mWristbandManager.isConnected()) {
+                            deviceState(null);
+                            if (String.valueOf(SharedPreferencesUtil.getInstance().getUserBirthday()).length() > 11) {
+                                ageByBirthday = DateUtil.getAgeByBirthday(SharedPreferencesUtil.getInstance().getUserBirthday());
+                            } else {
+                                ageByBirthday = DateUtil.getAgeByBirthday(SharedPreferencesUtil.getInstance().getUserBirthday() * 1000);
+                            }
+                            int i3 = ageByBirthday;
+                            int userHeightValue = SharedPreferencesUtil.getInstance().getUserHeightValue();
+                            if (userHeightValue < 120) {
+                                userHeightValue = (int) (((double) userHeightValue) / 0.3937008d);
+                            }
+                            float f2 = Float.parseFloat(SharedPreferencesUtil.getInstance().getUserWeight().replace("kg", "").replace(BandLanguageUtil.PHONE_LOCALE_LB, ""));
+                            if (StringUtils.equals(SharedPreferencesUtil.getInstance().getLabelWeight(), BandLanguageUtil.PHONE_LOCALE_LB)) {
+                                f2 = (float) (((double) f2) / 2.2046226d);
+                            }
+                            float f3 = f2;
+                            LogUtils.d("拓步首次连接设置Height：" + userHeightValue + "\nweight：" + f3);
+                            this.mWristbandManager.connect(address, "123456789", isBind, SharedPreferencesUtil.getInstance().getUserSex() == 1, i3, userHeightValue, f3);
+                        }
+                        break;
+                    case 2:
+                        LogUtils.d("clx", "开始连接设备...FISSION_SDK");
+                        deviceState(null);
+                        afreshConnectDevice(isBind, isJsi);
+                        break;
+                    case 3:
+                        LogUtils.d("clx", "开始连接设备...ZH_SDK：");
+                        Flowable.timer(1000L, TimeUnit.MILLISECONDS).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda25
+                            @Override // io.reactivex.functions.Consumer
+                            public final void accept(Object obj) throws Exception {
+                                this.f$0.m7592lambda$connectDevice$10$comlwcommonsdksdkSdkManager(address, (Long) obj);
+                            }
+                        }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda26
+                            @Override // io.reactivex.functions.Consumer
+                            public final void accept(Object obj) throws Exception {
+                                SdkManager.lambda$connectDevice$11((Throwable) obj);
+                            }
+                        });
+                        break;
+                    case 4:
+                        LogUtils.d("clx", "开始连接设备...HOT_SDK：");
+                        deviceState(this.mBluetoothAdapter);
+                        BluetoothAdapter bluetoothAdapter = this.mBluetoothAdapter;
+                        if (bluetoothAdapter != null) {
+                            if (bluetoothAdapter.getRemoteDevice(address).getName() != null && !SharedPreferencesUtil.getInstance().isUpgradeFail()) {
+                                BleProfileManager.get().connectDevice(new ConnectOption().setAutoConnect(true).setConnectRetry(0).setConnectTimeout(20000).setServiceDiscoverRetry(3).setServiceDiscoverTimeout(20000), this.mBluetoothAdapter.getRemoteDevice(address));
+                            } else {
+                                SharedPreferencesUtil.getInstance().setBindDevice(false);
+                                afreshConnectDevice(false, false);
+                            }
+                        }
+                        break;
+                    case 5:
+                        if (!SPUtil.getInstance(this.mContext).getBleConnectStatus()) {
+                            LogUtils.d("clx", "开始连接设备...YCY_SDK：" + SPUtil.getInstance(this.mContext).getBleConnectStatus());
+                            getInstance().initConnectionState(3);
+                            Flowable.timer(1500L, TimeUnit.MILLISECONDS).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda27
+                                @Override // io.reactivex.functions.Consumer
+                                public final void accept(Object obj) throws Exception {
+                                    this.f$0.m7593lambda$connectDevice$12$comlwcommonsdksdkSdkManager(isBind, address, (Long) obj);
+                                }
+                            }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda28
+                                @Override // io.reactivex.functions.Consumer
+                                public final void accept(Object obj) throws Exception {
+                                    SdkManager.lambda$connectDevice$13((Throwable) obj);
+                                }
+                            });
+                            break;
+                        }
+                        break;
+                    case 6:
+                        deviceState(null);
+                        receiveMessage();
+                        break;
+                }
+                return;
+            }
+            LogUtils.d("开始连接设备---迪沃" + address);
+            deviceState(null);
+            DwSdk.getInstance().connectDevice(address, isBind);
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$connectDevice$10$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ void m7592lambda$connectDevice$10$comlwcommonsdksdkSdkManager(String str, Long l) throws Exception {
+        this.mZhBraceletService = LinWearApplication.getZhBraceletService();
+        LogUtils.d("clx", "开始连接设备...ZH_SDK：" + this.mZhBraceletService);
+        ZhBraceletService zhBraceletService = this.mZhBraceletService;
+        if (zhBraceletService == null || zhBraceletService.getBleConnectState()) {
+            return;
+        }
+        deviceState(null);
+        this.mZhBraceletService.connectDevice(str);
+        receiveMessage();
+        ZhSdk.getInstance().setExamineOta(true);
+    }
+
+    /* JADX INFO: renamed from: lambda$connectDevice$12$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ void m7593lambda$connectDevice$12$comlwcommonsdksdkSdkManager(boolean z, String str, Long l) throws Exception {
+        deviceState(null);
+        if (SPUtil.getInstance(this.mContext).getBleConnectStatus()) {
+            return;
+        }
+        UTESdk.getInstance().setBind(z);
+        UTESdk.getInstance().setFirstSyncTime(true);
+        this.mBLEServiceOperate.connect(str);
+    }
+
+    public synchronized void afreshConnectDevice(final boolean isBind, final boolean isJsi) {
+        if (!SharedPreferencesUtil.getInstance().isUnbind() && System.currentTimeMillis() - this.lastReconnectTime >= this.reconnectInterval && this.mBluetoothAdapter.isEnabled()) {
+            final String bluetoothAddress = SharedPreferencesUtil.getInstance().getBluetoothAddress();
+            if (this.noSearchCount >= 5) {
+                this.reconnectInterval = (this.retryCount + 1) * FissionConstant.RECONNECT_INTERVAL;
+            } else {
+                this.reconnectInterval = FissionConstant.RECONNECT_INTERVAL;
+            }
+            this.lastReconnectTime = System.currentTimeMillis();
+            if (this.type == 2) {
+                stopSearch();
+                searchConnection(isBind, bluetoothAddress);
+            } else {
+                new RxTimerUtil().timer(this.reconnectInterval, new RxTimerUtil.RxAction() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda32
+                    @Override // com.szfission.wear.sdk.util.RxTimerUtil.RxAction
+                    public final void action(long j2) {
+                        this.f$0.m7591lambda$afreshConnectDevice$14$comlwcommonsdksdkSdkManager(isBind, bluetoothAddress, isJsi, j2);
+                    }
+                });
+            }
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$afreshConnectDevice$14$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ void m7591lambda$afreshConnectDevice$14$comlwcommonsdksdkSdkManager(boolean z, String str, boolean z2, long j2) {
+        if (this.retryCount <= 6) {
+            LogUtils.d("连接设备-重连");
+            reconnection(z, str, z2);
+            this.retryCount++;
+        } else if (this.searchCount == 10) {
+            reconnection(z, str, z2);
+            this.retryCount++;
+            LogUtils.d("提示用户重启, 重置配置之后继续重连");
+        } else {
+            LogUtils.d("搜索设备后-重连");
+            searchConnection(z, str);
+        }
+    }
+
+    public void searchConnection(final boolean isBind, final String bluetoothAddress) {
+        LogUtils.d("准备搜索设备");
+        this.isSearched = false;
+        RxBleClient rxBleClient = LinWearApplication.getRxBleClient();
+        try {
+            ScanSettings scanSettingsBuild = new ScanSettings.Builder().setScanMode(2).setCallbackType(1).build();
+            this.mScanCountdownDisposable = Flowable.timer(6000L, TimeUnit.MILLISECONDS).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda34
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7596lambda$searchConnection$15$comlwcommonsdksdkSdkManager(isBind, bluetoothAddress, (Long) obj);
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda35
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    SdkManager.lambda$searchConnection$16((Throwable) obj);
+                }
+            });
+            this.mScanDisposable = rxBleClient.scanBleDevices(scanSettingsBuild, new ScanFilter[0]).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda36
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7597lambda$searchConnection$17$comlwcommonsdksdkSdkManager(bluetoothAddress, isBind, (ScanResult) obj);
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda37
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    SdkManager.lambda$searchConnection$18((Throwable) obj);
+                }
+            });
+        } catch (Exception e2) {
+            LogUtils.d("clx", "搜索失败：" + e2.getMessage());
+        }
+    }
+
+    /* JADX INFO: renamed from: lambda$searchConnection$15$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ void m7596lambda$searchConnection$15$comlwcommonsdksdkSdkManager(boolean z, String str, Long l) throws Exception {
+        LogUtils.d("当前线程：" + Thread.currentThread() + "\n是否触发多线程问题：" + this.isSearched + "\n当前的连接状态：" + this.mConnectionState);
+        if (this.isSearched || this.mConnectionState == 1) {
+            return;
+        }
+        this.isSearched = true;
+        Disposable disposable = this.mScanDisposable;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+        this.noSearchCount++;
+        LogUtils.d("未搜索到设备-直连");
+        reconnection(z, str, false);
+        this.retryCount++;
+    }
+
+    /* JADX INFO: renamed from: lambda$searchConnection$17$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ void m7597lambda$searchConnection$17$comlwcommonsdksdkSdkManager(String str, boolean z, ScanResult scanResult) throws Exception {
+        if (!StringUtils.equals(scanResult.getBleDevice().getMacAddress(), str) || this.mConnectionState == 1) {
+            return;
+        }
+        LogUtils.d("clx", "搜索到设备，开始连接");
+        Disposable disposable = this.mScanCountdownDisposable;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+        boolean deviceJsi = LinWearUtil.parseDeviceJsi(scanResult.getScanRecord().getBytes());
+        this.isSearched = true;
+        this.noSearchCount = 0;
+        this.retryCount = 0;
+        this.searchCount++;
+        reconnection(z, str, deviceJsi);
+    }
+
+    static /* synthetic */ void lambda$searchConnection$18(Throwable th) throws Exception {
+        LogUtils.file(C.LOG_FIND_DEVICE_ERROR, th.toString());
+        int reason = ((BleScanException) th).getReason();
+        if (reason == 4) {
+            EventBus.getDefault().post(new RefreshEvent(17, true));
+        } else if (reason == 2147483646) {
+            ToastUtils.showLong(R.string.public_please_try_again_later);
+        }
+        LogUtils.e("搜索设备：" + th.toString());
+    }
+
+    private void reconnection(boolean isBind, String bluetoothAddress, boolean isJsi) {
+        int i2 = this.type;
+        if (i2 == 2) {
+            stopSearch();
+            FissionSdk.getInstance().connectDevice(bluetoothAddress, isBind, isJsi);
+            return;
+        }
+        if (i2 == 4) {
+            BleProfileManager.get().connectDevice(new ConnectOption().setAutoConnect(true).setConnectRetry(0).setConnectTimeout(20000).setServiceDiscoverRetry(3).setServiceDiscoverTimeout(20000), this.mBluetoothAdapter.getRemoteDevice(bluetoothAddress));
+            return;
+        }
+        if (i2 == 5) {
+            stopSearch();
+            UTESdk.getInstance().setBind(isBind);
+            UTESdk.getInstance().setFirstSyncTime(true);
+            this.mBluetoothLeService.connect(bluetoothAddress);
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().connectDevice(bluetoothAddress, isBind);
+        } else {
+            if (i2 != 12) {
+                return;
+            }
+            WkSdk.getInstance().connectDevice(bluetoothAddress, isBind);
+        }
+    }
+
+    public boolean isUpdate() {
+        return this.isUpdate;
+    }
+
+    public void setUpdate(boolean update) {
+        this.isUpdate = update;
+    }
+
+    public void disconnectDevice(boolean isRemove) {
+        LogUtils.d("--------------断开连接:" + isRemove);
+        if (isRemove) {
+            this.mConnectionState = 0;
+            SharedPreferencesUtil.getInstance().setDeviceNum("");
+            SharedPreferencesUtil.getInstance().setDeviceAuthChannel(0);
+        }
+        int i2 = this.type;
+        if (i2 == 1) {
+            this.mWristbandManager.userUnBind().ignoreElement().onErrorComplete().observeOn(AndroidSchedulers.mainThread()).subscribe(new Action() { // from class: com.lw.commonsdk.sdk.SdkManager.1
+                @Override // io.reactivex.functions.Action
+                public void run() {
+                    LogUtils.d("解绑配对成功");
+                    SdkManager.this.mWristbandManager.close();
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda17
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) {
+                    LogUtils.d("解绑配对失败");
+                }
+            });
+            return;
+        }
+        if (i2 == 2) {
+            if (isRemove) {
+                FissionSdk.getInstance().removeListener();
+                this.type = 0;
+            }
+            SharedPreferencesUtil.getInstance().setFissionKey("");
+            FissionSdkBleManage.getInstance().disconnectBleDevice();
+            return;
+        }
+        if (i2 == 3) {
+            ZhBraceletService zhBraceletService = this.mZhBraceletService;
+            if (zhBraceletService != null) {
+                zhBraceletService.disconnectDevice();
+                return;
+            }
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().disconnectDevice();
+            return;
+        }
+        if (i2 != 5) {
+            if (i2 == 11) {
+                VpSdk.getInstance().disconnectDevice();
+                return;
+            } else if (i2 == 12) {
+                WkSdk.getInstance().disconnectDevice();
+                return;
+            } else {
+                if (i2 != 14) {
+                    return;
+                }
+                DwSdk.getInstance().disconnectDevice();
+                return;
+            }
+        }
+        SharedPreferencesUtil.getInstance().setBindId(0);
+        SPUtil.getInstance(this.mContext).setBleConnectStatus(false);
+        BleMessageQueue bleMessageQueue = this.mBleMessageQueue;
+        if (bleMessageQueue != null) {
+            bleMessageQueue.clear();
+        }
+        this.mBLEServiceOperate.disConnect();
+        this.mBLEServiceOperate.getBleService().resetBluetoothGatt();
+        try {
+            new BluetoothContract.Presenter().removeBond(SharedPreferencesUtil.getInstance().getBluetoothAddress());
+        } catch (Exception e2) {
+            e2.printStackTrace();
+        }
+    }
+
+    public void deviceState(BluetoothAdapter bluetoothAdapter) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().addConnectorListener(this.mWristbandManager);
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().registerConnectStatusListener();
+            return;
+        }
+        if (i2 == 14) {
+            DwSdk.getInstance().addConnectorListener();
+            return;
+        }
+        if (i2 != 3) {
+            if (i2 == 4) {
+                CoolHotSdk.getInstance().addConnectorListener(bluetoothAdapter, this.mBleMessageQueue, this.mContext);
+                return;
+            } else {
+                if (i2 != 5) {
+                    return;
+                }
+                UTESdk.getInstance().addICallback(this.mContext, this.mBleMessageQueue, this.mWriteCommand, this.mBluetoothLeService, this.mUTESQLOperate);
+                return;
+            }
+        }
+        this.mZhBraceletService = LinWearApplication.getZhBraceletService();
+        LogUtils.d("clx", "---------连接状态监听" + this.mZhBraceletService);
+        if (this.mZhBraceletService != null) {
+            initConnectionState(3);
+            ZhSdk.getInstance().addConnectorListener(this.mZhBraceletService, this.mBleMessageQueue);
+        } else {
+            initConnectionState(2);
+        }
+    }
+
+    public void initConnectionState(int connectionState) {
+        LogUtils.d("clx", "connectionState:" + connectionState);
+        this.mConnectionState = connectionState;
+        SharedPreferencesUtil.getInstance().setConnectState(connectionState);
+        if (connectionState == 2) {
+            int i2 = this.type;
+            if (i2 == 5) {
+                UTESdk.getInstance().stopDial();
+                BleMessageQueue bleMessageQueue = this.mBleMessageQueue;
+                if (bleMessageQueue != null) {
+                    bleMessageQueue.clear();
+                }
+            } else if (i2 == 11) {
+                if (SharedPreferencesUtil.getInstance().isUnbind()) {
+                    VpSdk.getInstance().unregisterConnectStatusListener();
+                }
+            } else if (i2 == 12 && SharedPreferencesUtil.getInstance().isUnbind()) {
+                WkSdk.getInstance().unregisterListener();
+            }
+            Disposable disposable = this.mSyncData;
+            if (disposable != null) {
+                disposable.dispose();
+            }
+        } else if (connectionState == 1) {
+            if (this.type != 11) {
+                getInstance().syncDeviceVersion();
+            }
+            if (this.type == 5 && isSupportConfig(11, new String[0])) {
+                this.mBleMessageQueue.addTask(46, "打开BT3.0", false);
+                this.mBleMessageQueue.addTask(45, "查询BT3.0状态", false);
+            }
+            if (this.type == 2) {
+                AudioManager audioManager = (AudioManager) LinWearApplication.getInstance().getSystemService("audio");
+                currentVolume(audioManager.getStreamVolume(3), audioManager.getStreamMaxVolume(3));
+            }
+            if (this.isFirstConnection) {
+                LogUtils.d("clx", "首次连接，配置");
+                initDeviceConfig();
+                this.isFirstConnection = false;
+            } else {
+                int i3 = this.type;
+                if (i3 == 1) {
+                    TbSdk.getInstance().getDnd(this.mWristbandManager);
+                    TbSdk.getInstance().getWristLighting(this.mWristbandManager);
+                    TbSdk.getInstance().getSitRemind(this.mWristbandManager);
+                    TbSdk.getInstance().getDrinkWaterRemind(this.mWristbandManager);
+                    TbSdk.getInstance().getOtherSetting(this.mWristbandManager);
+                    TbSdk.getInstance().getHeartRateWarning(this.mWristbandManager);
+                } else if (i3 == 2) {
+                    getInstance().otherSetting(this.mContext);
+                    FissionSdk.getInstance().getDnd();
+                    FissionSdk.getInstance().getWristLight();
+                    FissionSdk.getInstance().getAlarm();
+                } else if (i3 == 5) {
+                    this.mBleMessageQueue.addTask(32, "同步开关信息", false);
+                    setExerciseTarget();
+                } else if (i3 == 11) {
+                    VpSdk.getInstance().getSitRemind();
+                    VpSdk.getInstance().readWristLighting();
+                }
+            }
+            if (this.type == 11) {
+                VpSdk.getInstance().authDevice();
+            }
+            syncData();
+            if (this.isEndSport) {
+                getInstance().endSport(0, 0);
+            }
+            getInstance().notificationConfig();
+            stopSearch();
+        }
+        EventBus.getDefault().post(new ConnectedStateEvent(connectionState));
+    }
+
+    private void syncData() {
+        this.mSyncData = Observable.interval(0L, 5L, TimeUnit.MINUTES).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda38
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                this.f$0.m7599lambda$syncData$20$comlwcommonsdksdkSdkManager((Long) obj);
+            }
+        }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda39
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                SdkManager.lambda$syncData$21((Throwable) obj);
+            }
+        });
+    }
+
+    /* JADX INFO: renamed from: lambda$syncData$20$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ void m7599lambda$syncData$20$comlwcommonsdksdkSdkManager(Long l) throws Exception {
+        if (l.longValue() <= 0 || SharedPreferencesUtil.getInstance().getConnectState() != 1) {
+            return;
+        }
+        ensureCollectorRunning();
+    }
+
+    private void ensureCollectorRunning() {
+        ComponentName componentName = new ComponentName(LinWearApplication.getInstance(), (Class<?>) CustomNotificationListenerService.class);
+        List<ActivityManager.RunningServiceInfo> runningServices = ((ActivityManager) LinWearApplication.getInstance().getSystemService("activity")).getRunningServices(Integer.MAX_VALUE);
+        if (runningServices == null) {
+            return;
+        }
+        boolean z = false;
+        for (ActivityManager.RunningServiceInfo runningServiceInfo : runningServices) {
+            if (runningServiceInfo.service.equals(componentName) && runningServiceInfo.pid == Process.myPid()) {
+                z = true;
+            }
+        }
+        if (z) {
+            return;
+        }
+        toggleNotificationListenerService();
+    }
+
+    private void toggleNotificationListenerService() {
+        LogUtils.d("clx", "-------重新开启通知栏监听");
+        ComponentName componentName = new ComponentName(LinWearApplication.getInstance(), (Class<?>) CustomNotificationListenerService.class);
+        PackageManager packageManager = LinWearApplication.getInstance().getPackageManager();
+        packageManager.setComponentEnabledSetting(componentName, 2, 1);
+        packageManager.setComponentEnabledSetting(componentName, 1, 1);
+    }
+
+    public void initDeviceConfig() {
+        getDeviceId();
+        SharedPreferencesUtil sharedPreferencesUtil = SharedPreferencesUtil.getInstance();
+        this.mStartCalendar = Calendar.getInstance();
+        this.mEndCalendar = Calendar.getInstance();
+        getInstance().setTime();
+        EventBus.getDefault().post(new DeviceEvent(7, 1));
+        EventBus.getDefault().post(new DeviceEvent(8, 1));
+        initCalendar(0, 23, 59);
+        sharedPreferencesUtil.setHealthRemind(true);
+        sharedPreferencesUtil.setHealthStart(0L);
+        sharedPreferencesUtil.setHealthEnd(0L);
+        sharedPreferencesUtil.setSportHeartRateReminder(true);
+        healthMonitor(this.mStartCalendar, this.mEndCalendar, sharedPreferencesUtil.getHealthTime());
+        heartRateWarning(SharedPreferencesUtil.getInstance().isTargetReminder(), SharedPreferencesUtil.getInstance().getHeartRateLimit());
+        initCalendar(9, 18, 0);
+        sharedPreferencesUtil.setSitting(false);
+        sharedPreferencesUtil.setSitStart(0L);
+        sharedPreferencesUtil.setSitEnd(0L);
+        getInstance().sitRemind(this.mStartCalendar, this.mEndCalendar, 60);
+        initCalendar(8, 22, 0);
+        sharedPreferencesUtil.setDrinkWaterRemind(false, "", 0L, 0L);
+        if (isSupportConfig(33, new String[0])) {
+            getInstance().drinkWaterRemind(this.mStartCalendar, this.mEndCalendar, 60);
+        }
+        initCalendar(0, 23, 59);
+        sharedPreferencesUtil.setDndRemind(false);
+        sharedPreferencesUtil.setDndStart(0L);
+        sharedPreferencesUtil.setDndEnd(0L);
+        if (isSupportConfig(7, new String[0])) {
+            getInstance().dnd(this.mStartCalendar, this.mEndCalendar);
+        }
+        initCalendar(0, 23, 59);
+        sharedPreferencesUtil.setWristLight(true);
+        sharedPreferencesUtil.setWristLightStart(0L);
+        sharedPreferencesUtil.setWristLightEnd(0L);
+        if (isSupportConfig(14, new String[0])) {
+            getInstance().wristLighting(this.mStartCalendar, this.mEndCalendar);
+        }
+        int sdkType = sharedPreferencesUtil.getSdkType();
+        if (sdkType != 5) {
+            getInstance().setUserInfo();
+        }
+        getInstance().reminderMode();
+        if (sdkType != 3) {
+            SharedPreferencesUtil.getInstance().set24TimeStyle(DateUtil.get24HourMode(this.mContext));
+            getInstance().otherSetting(this.mContext);
+        }
+    }
+
+    private void initCalendar(int startHour, int endHour, int endMin) {
+        this.mStartCalendar.clear();
+        this.mEndCalendar.clear();
+        Calendar calendar = this.mStartCalendar;
+        calendar.set(calendar.get(1), this.mStartCalendar.get(2), this.mStartCalendar.get(5), startHour, 0);
+        this.mEndCalendar.set(this.mStartCalendar.get(1), this.mStartCalendar.get(2), this.mStartCalendar.get(5), endHour, endMin);
+    }
+
+    public void disposeSyncData() {
+        Disposable disposable = this.mSyncData;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+    }
+
+    public void requestBattery(boolean isLoop) {
+        if (SharedPreferencesUtil.getInstance().getConnectState() != 1) {
+            return;
+        }
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().requestBattery(this.mWristbandManager, isLoop);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().requestBattery();
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().getElectricity();
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().requestBattery();
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(0, "请求电量", false);
+        } else if (i2 == 11) {
+            VpSdk.getInstance().requestBattery();
+        } else {
+            if (i2 != 12) {
+                return;
+            }
+            WkSdk.getInstance().requestBattery();
+        }
+    }
+
+    public void disposeBattery() {
+        if (this.type != 1) {
+            return;
+        }
+        TbSdk.getInstance().disposeBattery();
+    }
+
+    public void receiveMessage() {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().receiveMessage(this.mContext, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().receiveMessage();
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().receiveMessage(this.mZhBraceletService);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().receiveMessage();
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().receiveMessage();
+        } else if (i2 == 12) {
+            WkSdk.getInstance().receiveMessage();
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().receiveMessage();
+        }
+    }
+
+    public void syncDeviceVersion() {
+        int i2 = this.type;
+        if (i2 == 1) {
+            if (this.mWristbandManager.isConnected()) {
+                StringBuffer stringBuffer = new StringBuffer(String.valueOf(Integer.parseInt(this.mWristbandManager.getWristbandConfig().getWristbandVersion().getApp())));
+                stringBuffer.insert(1, '.');
+                LogUtils.d("_----------sb:" + ((Object) stringBuffer));
+                SharedPreferencesUtil.getInstance().setDeviceNum(this.mWristbandManager.getWristbandConfig().getWristbandVersion().getProject().replaceAll("^(0+)", ""));
+                SharedPreferencesUtil.getInstance().setDeviceVersion(ExifInterface.GPS_MEASUREMENT_INTERRUPTED + stringBuffer.toString());
+                EventBus.getDefault().post(new RefreshEvent(6, true));
+                EventBus.getDefault().post(new RefreshEvent(4, true));
+                return;
+            }
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdkBleManage.getInstance().getUiVersion();
+            FissionSdkBleManage.getInstance().getHardwareInfo();
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().firmwareInfo();
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(1, "请求版本", false);
+            this.mBleMessageQueue.addTask(42, "请求外部版本", false);
+        } else if (i2 == 11) {
+            VpSdk.getInstance().firmwareInfo();
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().firmwareInfo();
+        }
+    }
+
+    public void setUserInfo() {
+        int ageByBirthday;
+        int userHeightValue = SharedPreferencesUtil.getInstance().getUserHeightValue();
+        if (userHeightValue < 120) {
+            userHeightValue = (int) (((double) userHeightValue) / 0.3937008d);
+        }
+        int i2 = userHeightValue;
+        float f2 = Float.parseFloat(SharedPreferencesUtil.getInstance().getUserWeight().replace("kg", "").replace(BandLanguageUtil.PHONE_LOCALE_LB, ""));
+        if (StringUtils.equals(SharedPreferencesUtil.getInstance().getLabelWeight(), BandLanguageUtil.PHONE_LOCALE_LB)) {
+            f2 = (float) (((double) f2) / 2.2046226d);
+        }
+        float f3 = f2;
+        LogUtils.d("height:" + i2 + "\nweight:" + f3);
+        long userBirthday = SharedPreferencesUtil.getInstance().getUserBirthday();
+        if (String.valueOf(userBirthday).length() > 11) {
+            ageByBirthday = DateUtil.getAgeByBirthday(userBirthday);
+        } else {
+            ageByBirthday = DateUtil.getAgeByBirthday(userBirthday * 1000);
+        }
+        int i3 = ageByBirthday;
+        int userSex = SharedPreferencesUtil.getInstance().getUserSex();
+        int stepLength = (int) (StepsUtil.getStepLength() * 100.0f);
+        int i4 = this.type;
+        if (i4 == 1) {
+            TbSdk.getInstance().setUserInfo(this.mWristbandManager, userSex == 1, i3, i2, f3);
+            return;
+        }
+        if (i4 == 2) {
+            FissionSdk.getInstance().setUserInfo(SharedPreferencesUtil.getInstance().getUserName(), i2, (int) f3, userSex, i3, stepLength);
+            return;
+        }
+        if (i4 == 3) {
+            ZhSdk.getInstance().setUserInfo(this.mZhBraceletService, i2, (int) f3, i3, userSex == 0);
+            return;
+        }
+        if (i4 == 4) {
+            CoolHotSdk.getInstance().setUserInfo();
+            return;
+        }
+        if (i4 == 5) {
+            this.mBleMessageQueue.addTask(2, "设置用户信息", false);
+            return;
+        }
+        if (i4 == 11) {
+            VpSdk.getInstance().setUserInfo(userSex == 1 ? ESex.MAN : ESex.WOMEN, i2, f3, i3);
+        } else if (i4 == 12) {
+            WkSdk.getInstance().setUserInfo(userSex, i2, f3, i3);
+        } else {
+            if (i4 != 14) {
+                return;
+            }
+            DwSdk.getInstance().setUserInfo(userSex, i2, f3, i3);
+        }
+    }
+
+    public void setExerciseTarget() {
+        int userFlagDistance = SharedPreferencesUtil.getInstance().getUserFlagDistance() * 100;
+        int userFlagStep = SharedPreferencesUtil.getInstance().getUserFlagStep();
+        int userFlagCal = SharedPreferencesUtil.getInstance().getUserFlagCal() * 1000;
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().setExerciseTarget(this.mWristbandManager, userFlagStep, userFlagDistance, userFlagCal);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().setTarget();
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().setExerciseTarget(this.mZhBraceletService, userFlagStep);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().setUserInfo();
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(39, "设置步数目标", false);
+            this.mBleMessageQueue.addTask(40, "设置卡路里", false);
+            this.mBleMessageQueue.addTask(41, "设置距离", false);
+        } else if (i2 == 11 || i2 == 12) {
+            setUserInfo();
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().setExerciseTarget(userFlagStep, userFlagDistance / 100, userFlagCal);
+        }
+    }
+
+    public void syncDeviceData() {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().syncData(this.mWristbandManager, this.type, SharedPreferencesUtil.getInstance().getConnectName(), SharedPreferencesUtil.getInstance().getBluetoothAddress(), SharedPreferencesUtil.getInstance().getDeviceNum());
+            return;
+        }
+        if (i2 == 2) {
+            Flowable.timer(100L, TimeUnit.MILLISECONDS).observeOn(Schedulers.newThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda22
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7600lambda$syncDeviceData$22$comlwcommonsdksdkSdkManager((Long) obj);
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda33
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    SdkManager.lambda$syncDeviceData$23((Throwable) obj);
+                }
+            });
+            return;
+        }
+        if (i2 == 3) {
+            LogUtils.d("开始同步数据\n等待指令个数：" + this.mBleMessageQueue.getSize());
+            if (this.mBleMessageQueue.getSize() > 3) {
+                this.mBleMessageQueue.clear();
+            }
+            this.mBleMessageQueue.addTask(28, "同步所有数据", false);
+            return;
+        }
+        if (i2 == 4) {
+            for (int i3 = 6; i3 >= 0; i3--) {
+                this.mBleMessageQueue.addTask(3, "同步步数数据", i3, false);
+            }
+            this.mBleMessageQueue.addTask(4, "同步运动数据", false);
+            for (int i4 = 6; i4 >= 0; i4--) {
+                this.mBleMessageQueue.addTask(5, "同步心率数据", i4, false);
+            }
+            for (int i5 = 6; i5 >= 0; i5--) {
+                this.mBleMessageQueue.addTask(6, "同步睡眠数据", i5, false);
+            }
+            return;
+        }
+        if (i2 != 5) {
+            if (i2 == 11) {
+                Flowable.timer(1L, TimeUnit.MILLISECONDS).subscribeOn(Schedulers.newThread()).observeOn(Schedulers.newThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda40
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) {
+                        VpSdk.getInstance().syncData();
+                    }
+                }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda41
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) throws Exception {
+                        SdkManager.lambda$syncDeviceData$25((Throwable) obj);
+                    }
+                });
+                return;
+            } else if (i2 == 12) {
+                Flowable.timer(1L, TimeUnit.MILLISECONDS).subscribeOn(Schedulers.newThread()).observeOn(Schedulers.newThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda42
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) {
+                        WkSdk.getInstance().syncData();
+                    }
+                }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda43
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) throws Exception {
+                        SdkManager.lambda$syncDeviceData$27((Throwable) obj);
+                    }
+                });
+                return;
+            } else {
+                if (i2 != 14) {
+                    return;
+                }
+                DwSdk.getInstance().syncData();
+                return;
+            }
+        }
+        LogUtils.d("开始同步数据\n等待指令个数：" + this.mBleMessageQueue.getSize());
+        if (this.mBleMessageQueue.getSize() > 25) {
+            this.mBleMessageQueue.clear();
+        }
+        UTESdk.getInstance().setFirstSyncTime(false);
+        this.mBleMessageQueue.addTask(43, "同步手表时间", false);
+        this.mBleMessageQueue.addTask(4, "同步运动数据", false);
+        this.mBleMessageQueue.addTask(3, "同步步数数据", false);
+        this.mBleMessageQueue.addTask(5, "同步心率数据", false);
+        this.mBleMessageQueue.addTask(6, "同步睡眠数据", false);
+    }
+
+    /* JADX INFO: renamed from: lambda$syncDeviceData$22$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ void m7600lambda$syncDeviceData$22$comlwcommonsdksdkSdkManager(Long l) throws Exception {
+        FissionSdk.getInstance().syncData(this.type, SharedPreferencesUtil.getInstance().getConnectName(), SharedPreferencesUtil.getInstance().getBluetoothAddress(), SharedPreferencesUtil.getInstance().getDeviceNum());
+    }
+
+    public void syncDataState() {
+        if (this.type != 1) {
+            return;
+        }
+        Disposable disposable = this.mSyncStateDisposable;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+        this.mSyncStateDisposable = this.mWristbandManager.observerSyncDataState().observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda0
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                SdkManager.lambda$syncDataState$28((Integer) obj);
+            }
+        }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda11
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) {
+                LogUtils.d("同步数据失败：" + ((Throwable) obj).toString());
+            }
+        });
+    }
+
+    static /* synthetic */ void lambda$syncDataState$28(Integer num) throws Exception {
+        if (num == null) {
+            return;
+        }
+        if (num.intValue() < 0) {
+            EventBus.getDefault().post(new SyncDataEvent(0, new ArrayList()));
+            if (num.intValue() == -1) {
+                LogUtils.d("同步失败 手表断开连接");
+                return;
+            }
+            if (num.intValue() == -2) {
+                LogUtils.d("同步失败 手表正在进行心电检测");
+                return;
+            } else if (num.intValue() == -3) {
+                LogUtils.d("同步失败 手表正在保存心电");
+                return;
+            } else {
+                LogUtils.d("同步失败，未知原因");
+                return;
+            }
+        }
+        if (num.intValue() == 0) {
+            LogUtils.d("同步开始");
+        } else if (num.intValue() == 127) {
+            LogUtils.d("同步成功");
+        } else {
+            LogUtils.d("同步进度:" + num);
+        }
+    }
+
+    public void updateAlarm(int alarmPosition) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().updateAlarm(this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().updateAlarm();
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().updateAlarm(this.mZhBraceletService);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().updateAlarm();
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(14, "添加闹钟", alarmPosition, false);
+        } else if (i2 == 12) {
+            WkSdk.getInstance().updateAlarm();
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().updateAlarm();
+        }
+    }
+
+    public void changeAlarm(AlarmEntity alarmEntity, int alarmType) {
+        if (this.type != 11) {
+            return;
+        }
+        if (alarmType == 0) {
+            VpSdk.getInstance().addAlarm(alarmEntity);
+        } else if (alarmType == 1) {
+            VpSdk.getInstance().updateAlarm(alarmEntity);
+        } else {
+            if (alarmType != 2) {
+                return;
+            }
+            VpSdk.getInstance().deleteAlarm(alarmEntity);
+        }
+    }
+
+    public void getAlarmEntities() {
+        int i2 = this.type;
+        if (i2 == 11) {
+            VpSdk.getInstance().getAlarm();
+            return;
+        }
+        if (i2 != 12) {
+            if (i2 != 14) {
+                switch (i2) {
+                    case 1:
+                        TbSdk.getInstance().getAlarm(this.mContext, this.mWristbandManager);
+                        break;
+                    case 2:
+                        FissionSdk.getInstance().getAlarm();
+                        break;
+                }
+                return;
+            }
+            EventBus.getDefault().post(new AlarmEvent(4));
+            return;
+        }
+        WkSdk.getInstance().getAlarm();
+    }
+
+    public void findDevice() {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().findDevice(this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().findDevice();
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().findDevice(this.mZhBraceletService);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().findDevice();
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(15, "发现设备", true);
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().findDevice();
+        } else if (i2 == 12) {
+            WkSdk.getInstance().findDevice();
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().findDevice();
+        }
+    }
+
+    public void takePicture(boolean z) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().takePicture(this.mWristbandManager, z);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().takePicture(z);
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().takePicture(this.mZhBraceletService, z);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().takePicture(z);
+            return;
+        }
+        if (i2 == 5) {
+            if (z) {
+                this.mBleMessageQueue.addTask(9, "打开相机", false);
+                return;
+            } else {
+                this.mBleMessageQueue.addTask(10, "关闭相机", false);
+                return;
+            }
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().takePicture(z);
+        } else if (i2 == 12) {
+            WkSdk.getInstance().takePicture(z ? 1 : 0);
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().takePicture(z);
+        }
+    }
+
+    public void notificationConfig() {
+        int i2 = this.type;
+        if (i2 != 1) {
+            if (i2 == 11) {
+                VpSdk.getInstance().setNotificationConfig();
+                return;
+            } else {
+                if (i2 != 12) {
+                    return;
+                }
+                WkSdk.getInstance().setNotificationConfig();
+                return;
+            }
+        }
+        NotificationConfig notificationConfig = this.mWristbandManager.getWristbandConfig().getNotificationConfig();
+        notificationConfig.setFlagEnable(0, true);
+        notificationConfig.setFlagEnable(1, true);
+        notificationConfig.setFlagEnable(2, true);
+        notificationConfig.setFlagEnable(3, true);
+        notificationConfig.setFlagEnable(5, true);
+        notificationConfig.setFlagEnable(4, true);
+        notificationConfig.setFlagEnable(9, true);
+        notificationConfig.setFlagEnable(7, true);
+        notificationConfig.setFlagEnable(6, true);
+        notificationConfig.setFlagEnable(10, true);
+        notificationConfig.setFlagEnable(11, true);
+        notificationConfig.setFlagEnable(12, true);
+        notificationConfig.setFlagEnable(14, true);
+        notificationConfig.setFlagEnable(18, true);
+        notificationConfig.setFlagEnable(13, true);
+        notificationConfig.setFlagEnable(15, true);
+        notificationConfig.setFlagEnable(16, true);
+        notificationConfig.setFlagEnable(31, true);
+        this.mWristbandManager.setNotificationConfig(notificationConfig).observeOn(AndroidSchedulers.mainThread()).subscribe(new Action() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda20
+            @Override // io.reactivex.functions.Action
+            public final void run() {
+                LogUtils.d("打开通知成功");
+            }
+        }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda21
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) {
+                LogUtils.e("打开通知失败");
+            }
+        });
+    }
+
+    public void sendNotification(int notificationType, String content, String name) {
+        String strFilterEmoji = EmojiUtil.getInstance().filterEmoji(content);
+        String strFilterEmoji2 = EmojiUtil.getInstance().filterEmoji(name);
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().sendNotification(notificationType, strFilterEmoji, strFilterEmoji2, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().sendNotification(notificationType, strFilterEmoji, strFilterEmoji2);
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().sendNotification(this.mZhBraceletService, notificationType, strFilterEmoji, strFilterEmoji2);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().sendNotification(notificationType, strFilterEmoji, strFilterEmoji2);
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(18, "推送通知", notificationType, strFilterEmoji, strFilterEmoji2, true);
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().sendNotification(notificationType, strFilterEmoji, strFilterEmoji2);
+        } else if (i2 == 12) {
+            WkSdk.getInstance().sendNotification(notificationType, strFilterEmoji, strFilterEmoji2);
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().sendNotification(notificationType, strFilterEmoji, strFilterEmoji2);
+        }
+    }
+
+    public void callNotification(int notificationType, String content, String callNum) {
+        String strFilterEmoji = EmojiUtil.getInstance().filterEmoji(content);
+        String strFilterEmoji2 = EmojiUtil.getInstance().filterEmoji(callNum);
+        if (this.mWristbandNotification == null) {
+            this.mWristbandNotification = new WristbandNotification();
+        }
+        switch (notificationType) {
+            case 101:
+                this.mWristbandNotification.setType((byte) 1);
+                break;
+            case 102:
+                LinWearUtil.silentSwitch(false);
+                this.mWristbandNotification.setType((byte) 3);
+                break;
+            case 103:
+                this.mWristbandNotification.setType((byte) 25);
+                break;
+        }
+        Disposable disposable = this.mPhoneStateDisposable;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+        int i2 = this.type;
+        if (i2 == 11) {
+            if (notificationType != 101) {
+                return;
+            }
+            VpSdk.getInstance().sendNotification(notificationType, strFilterEmoji, strFilterEmoji);
+            return;
+        }
+        if (i2 == 12) {
+            WkSdk.getInstance().sendNotification(notificationType, strFilterEmoji, strFilterEmoji);
+            return;
+        }
+        if (i2 != 14) {
+            switch (i2) {
+                case 1:
+                    this.mWristbandNotification.setName(strFilterEmoji);
+                    if (this.mWristbandManager.isConnected()) {
+                        this.mWristbandManager.sendWristbandNotification(this.mWristbandNotification).observeOn(AndroidSchedulers.mainThread()).subscribe(new Action() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda18
+                            @Override // io.reactivex.functions.Action
+                            public final void run() {
+                                LogUtils.d("来电提醒成功:");
+                            }
+                        }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda19
+                            @Override // io.reactivex.functions.Consumer
+                            public final void accept(Object obj) {
+                                LogUtils.d("来电提醒失败");
+                            }
+                        });
+                    }
+                    break;
+                case 2:
+                    FissionSdk.getInstance().callNotification(strFilterEmoji, notificationType, strFilterEmoji2);
+                    break;
+                case 3:
+                    if (notificationType == 101) {
+                        ZhSdk.getInstance().sendNotification(this.mZhBraceletService, notificationType, strFilterEmoji, "");
+                        break;
+                    } else if (notificationType == 102) {
+                        ZhSdk.getInstance().closeCall(this.mZhBraceletService);
+                        break;
+                    }
+                    break;
+                case 4:
+                    CoolHotSdk.getInstance().sendNotification(notificationType, strFilterEmoji, "");
+                    break;
+                case 5:
+                    this.mBleMessageQueue.addTask(18, "来电提醒", notificationType, strFilterEmoji, "", true);
+                    break;
+            }
+            return;
+        }
+        DwSdk.getInstance().sendCall(notificationType);
+    }
+
+    public void readContacts(final String incomingNumber, boolean isCall, int callState, String smsContent) {
+        if (this.lastState == callState && StringUtils.equals(this.lastPhoneNum, incomingNumber) && System.currentTimeMillis() - this.lastTime <= 500) {
+            LogUtils.d("wl", "readContacts---来电消息推送去重");
+            return;
+        }
+        this.lastState = callState;
+        this.lastTime = System.currentTimeMillis();
+        this.lastPhoneNum = incomingNumber;
+        if (this.type == 1) {
+            TbSdk.getInstance().setCallNumber(incomingNumber);
+        }
+        Observable.create(new ObservableOnSubscribe() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda8
+            @Override // io.reactivex.ObservableOnSubscribe
+            public final void subscribe(ObservableEmitter observableEmitter) throws Exception {
+                SdkManager.lambda$readContacts$34(incomingNumber, observableEmitter);
+            }
+        }).map(new Function() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda9
+            @Override // io.reactivex.functions.Function
+            public final Object apply(Object obj) {
+                return this.f$0.m7595lambda$readContacts$35$comlwcommonsdksdkSdkManager((String) obj);
+            }
+        }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(new AnonymousClass2(isCall, callState, incomingNumber));
+    }
+
+    static /* synthetic */ void lambda$readContacts$34(String str, ObservableEmitter observableEmitter) throws Exception {
+        observableEmitter.onNext(str);
+        observableEmitter.onComplete();
+    }
+
+    /* JADX INFO: renamed from: lambda$readContacts$35$com-lw-commonsdk-sdk-SdkManager, reason: not valid java name */
+    /* synthetic */ String m7595lambda$readContacts$35$comlwcommonsdksdkSdkManager(String str) throws Exception {
+        Cursor cursorQuery = null;
+        try {
+            cursorQuery = this.mContext.getContentResolver().query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(str)), new String[]{"display_name"}, null, null, null);
+            if (cursorQuery != null && cursorQuery.getCount() > 0 && cursorQuery.moveToFirst()) {
+                str = cursorQuery.getString(cursorQuery.getColumnIndex("display_name"));
+            }
+            return str;
+        } catch (Exception e2) {
+            e2.printStackTrace();
+            return str;
+        } finally {
+            if (cursorQuery != null) {
+                cursorQuery.close();
+            }
+        }
+    }
+
+    /* JADX INFO: renamed from: com.lw.commonsdk.sdk.SdkManager$2, reason: invalid class name */
+    class AnonymousClass2 implements Observer<String> {
+        final /* synthetic */ int val$callState;
+        final /* synthetic */ String val$incomingNumber;
+        final /* synthetic */ boolean val$isCall;
+
+        static /* synthetic */ void lambda$onNext$1(Throwable th) throws Exception {
+        }
+
+        @Override // io.reactivex.Observer
+        public void onComplete() {
+        }
+
+        @Override // io.reactivex.Observer
+        public void onError(Throwable e2) {
+        }
+
+        AnonymousClass2(final boolean val$isCall, final int val$callState, final String val$incomingNumber) {
+            this.val$isCall = val$isCall;
+            this.val$callState = val$callState;
+            this.val$incomingNumber = val$incomingNumber;
+        }
+
+        @Override // io.reactivex.Observer
+        public void onSubscribe(Disposable d2) {
+            SdkManager.this.mPhoneStateDisposable = d2;
+        }
+
+        @Override // io.reactivex.Observer
+        public void onNext(final String number) {
+            boolean zIsExtAncsAppleMusicZoomTikTokTelephoneMissed;
+            try {
+                if (this.val$isCall) {
+                    SdkManager.this.callNotification(this.val$callState, number, this.val$incomingNumber);
+                    if (SdkManager.this.type != 1) {
+                        zIsExtAncsAppleMusicZoomTikTokTelephoneMissed = SdkManager.this.type == 2;
+                    } else {
+                        zIsExtAncsAppleMusicZoomTikTokTelephoneMissed = SdkManager.this.mWristbandManager.getWristbandConfig().getWristbandVersion().isExtAncsAppleMusicZoomTikTokTelephoneMissed();
+                    }
+                    LogUtils.d("clx", "未接来电isSupport：" + zIsExtAncsAppleMusicZoomTikTokTelephoneMissed);
+                    if (this.val$callState == 102 && zIsExtAncsAppleMusicZoomTikTokTelephoneMissed) {
+                        SdkManager.this.isMissCall = true;
+                        final long jCurrentTimeMillis = System.currentTimeMillis();
+                        Flowable.timer(3000L, TimeUnit.MILLISECONDS).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$2$$ExternalSyntheticLambda0
+                            @Override // io.reactivex.functions.Consumer
+                            public final void accept(Object obj) throws Exception {
+                                this.f$0.m7601lambda$onNext$0$comlwcommonsdksdkSdkManager$2(number, jCurrentTimeMillis, (Long) obj);
+                            }
+                        }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$2$$ExternalSyntheticLambda1
+                            @Override // io.reactivex.functions.Consumer
+                            public final void accept(Object obj) throws Exception {
+                                SdkManager.AnonymousClass2.lambda$onNext$1((Throwable) obj);
+                            }
+                        });
+                    }
+                }
+            } catch (Exception e2) {
+                LogUtils.d("来电错误:" + e2);
+            }
+        }
+
+        /* JADX INFO: renamed from: lambda$onNext$0$com-lw-commonsdk-sdk-SdkManager$2, reason: not valid java name */
+        /* synthetic */ void m7601lambda$onNext$0$comlwcommonsdksdkSdkManager$2(String str, long j2, Long l) throws Exception {
+            SdkManager.this.readMissCal(str, j2);
+        }
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void readMissCal(String name, long endCallTime) {
+        try {
+            Cursor cursorQuery = this.mContext.getContentResolver().query(CallLog.Calls.CONTENT_URI, new String[]{"name", "number", UTESQLiteHelper.TYPE, UTESQLiteHelper.DATE}, null, null, "date DESC");
+            while (cursorQuery.moveToNext()) {
+                if (cursorQuery.getInt(cursorQuery.getColumnIndex(UTESQLiteHelper.TYPE)) == 3) {
+                    String string = cursorQuery.getString(cursorQuery.getColumnIndex("name"));
+                    String string2 = cursorQuery.getString(cursorQuery.getColumnIndex("number"));
+                    boolean z = endCallTime - Long.parseLong(cursorQuery.getString(cursorQuery.getColumnIndex(UTESQLiteHelper.DATE))) <= 30000;
+                    if (this.isMissCall && z && (StringUtils.equals(name, string) || StringUtils.equals(name, string2))) {
+                        this.isMissCall = false;
+                        sendNotification(103, name, "");
+                    }
+                }
+            }
+            cursorQuery.close();
+        } catch (Exception unused) {
+            LogUtils.e("未接来电异常");
+        }
+    }
+
+    private String abnormalText(String text) {
+        try {
+            return Pattern.compile("[^0-9]").matcher(text).replaceAll("").trim();
+        } catch (Exception unused) {
+            return "";
+        }
+    }
+
+    public void sitRemind(Calendar startCalendar, Calendar endCalendar, int interval) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().sitRemind(startCalendar, endCalendar, interval, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().sitRemind(startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().sitRemind(this.mZhBraceletService, startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().sitRemind("0,1,2,3,4,5,6", startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(11, "久坐提醒", "", startCalendar, endCalendar, interval, false);
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().sitRemind(startCalendar, endCalendar, interval);
+        } else if (i2 == 12) {
+            WkSdk.getInstance().sitRemind(startCalendar, endCalendar, interval);
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().sitRemind(startCalendar, endCalendar, interval);
+        }
+    }
+
+    public void drinkWaterRemind(Calendar startCalendar, Calendar endCalendar, int interval) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().drinkWaterRemind(startCalendar, endCalendar, interval, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().drinkWaterRemind(startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().drinkWaterRemind(this.mZhBraceletService, startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().drinkWaterRemind("0,1,2,3,4,5,6", startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(33, "喝水提醒", "", startCalendar, endCalendar, interval, false);
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().settingHealthRemind(HealthRemindType.DRINK_WATER, startCalendar, endCalendar, interval);
+        } else if (i2 == 12) {
+            WkSdk.getInstance().drinkWaterRemind(startCalendar, endCalendar, interval);
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().drinkWaterRemind(startCalendar, endCalendar, interval);
+        }
+    }
+
+    public boolean isHandWashingRemind() {
+        WristbandManager wristbandManager;
+        if (this.type == 1 && (wristbandManager = this.mWristbandManager) != null && wristbandManager.isConnected()) {
+            return TbSdk.getInstance().isHandWashingRemind(this.mWristbandManager);
+        }
+        return false;
+    }
+
+    public void handWashingRemind(Calendar startCalendar, Calendar endCalendar, int interval) {
+        if (this.type != 1) {
+            return;
+        }
+        TbSdk.getInstance().handWashingRemind(startCalendar, endCalendar, interval, this.mWristbandManager);
+    }
+
+    public void dnd(Calendar startCalendar, Calendar endCalendar) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().dnd(startCalendar, endCalendar, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().dnd(startCalendar, endCalendar);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().dnd(startCalendar, endCalendar);
+        } else if (i2 == 12) {
+            WkSdk.getInstance().dnd(startCalendar, endCalendar);
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().dnd(startCalendar, endCalendar);
+        }
+    }
+
+    public void healthMonitor(Calendar startCalendar, Calendar endCalendar, int interval) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().healthMonitor(startCalendar, endCalendar, interval, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().healthMonitor(startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().healthMonitor(this.mZhBraceletService, startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().healthMonitor(startCalendar, endCalendar, interval);
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(13, "开启心率测试", "", startCalendar, endCalendar, interval, false);
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().healthMonitor();
+            VpSdk.getInstance().settingSpoAutoDetect();
+        } else if (i2 == 12) {
+            WkSdk.getInstance().healthMonitor();
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().healthMonitor();
+        }
+    }
+
+    public void heartRateWarning(boolean isEnable, int value) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().heartRateWarning(isEnable, value, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().heartRateWarning(isEnable, value);
+        } else if (i2 == 11) {
+            VpSdk.getInstance().heartRateWarning(isEnable, value);
+        } else {
+            if (i2 != 12) {
+                return;
+            }
+            WkSdk.getInstance().heartRateWarning(isEnable, value);
+        }
+    }
+
+    public void setBloodOxygenSwitch() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setBloodOxygenSwitch();
+    }
+
+    public void setMentalStressSwitch() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setMentalStressSwitch();
+    }
+
+    public void setBloodPressureSwitch() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setBloodPressureSwitch();
+    }
+
+    public void setBloodComponentSwitch() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setBloodComponentSwitch();
+    }
+
+    public void setBloodSugarSwitch() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setBloodSugarSwitch();
+    }
+
+    public void wristLighting(Calendar startCalendar, Calendar endCalendar) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().wristLighting(startCalendar, endCalendar, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().wristLighting(startCalendar, endCalendar);
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().setSwitchState(this.mZhBraceletService, this.mContext, startCalendar, endCalendar, true);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().wristLighting(startCalendar, endCalendar);
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(2, "设置用户信息", false);
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().wristLighting(startCalendar, endCalendar);
+        } else if (i2 == 12) {
+            WkSdk.getInstance().wristLighting(startCalendar, endCalendar);
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().wristLighting(startCalendar, endCalendar);
+        }
+    }
+
+    public void restoreFactory(Callback callback) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().restoreFactory(callback, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().restoreFactory(callback);
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().restoreFactory(this.mZhBraceletService, callback);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().restoreFactory(callback);
+            return;
+        }
+        if (i2 == 5) {
+            UTESdk.getInstance().restoreFactory(callback);
+        } else if (i2 == 11) {
+            VpSdk.getInstance().restoreFactory(callback);
+        } else {
+            if (i2 != 12) {
+                return;
+            }
+            WkSdk.getInstance().restoreFactory(callback);
+        }
+    }
+
+    public void setTime() {
+        int i2 = this.type;
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().setTime();
+        } else if (i2 == 12) {
+            WkSdk.getInstance().syncTime();
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().syncTime();
+        }
+    }
+
+    public void setLanguage(Context context) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().setLanguage(context, this.mWristbandManager);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().setLanguage();
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().setLanguage(this.mZhBraceletService);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().otherSetting();
+            return;
+        }
+        if (i2 == 11) {
+            VpSdk.getInstance().setLanguage();
+        } else if (i2 == 12) {
+            WkSdk.getInstance().setLanguage();
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().setLanguage();
+        }
+    }
+
+    public void setWeather(int currentTemperature, int highTemperature, int lowTemperature, int weatherCode, String city, List<WeatherEntity.ForecastBean> forecastBeans) {
+        if (SharedPreferencesUtil.getInstance().getConnectState() != 1) {
+            return;
+        }
+        int i2 = this.type;
+        if (i2 == 1) {
+            WristbandManager wristbandManager = this.mWristbandManager;
+            if (wristbandManager != null && wristbandManager.isConnected() && this.mWristbandManager.getWristbandConfig().getWristbandVersion().isWeatherEnabled()) {
+                TbSdk.getInstance().setWeather(this.mWristbandManager, city, System.currentTimeMillis(), currentTemperature, highTemperature, lowTemperature, weatherCode, forecastBeans);
+                return;
+            }
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().setWeather(currentTemperature, highTemperature, lowTemperature, weatherCode, city, forecastBeans);
+            return;
+        }
+        if (i2 == 5) {
+            if (GetFunctionList.isSupportFunction(this.mContext, 8192)) {
+                this.mBleMessageQueue.addTask(17, "同步天气", city, currentTemperature, highTemperature, lowTemperature, weatherCode, forecastBeans, false);
+                return;
+            } else {
+                LogUtils.d("clx", "--------手环不支持7天天气");
+                return;
+            }
+        }
+        if (i2 == 14) {
+            DwSdk.getInstance().setWeather(city, System.currentTimeMillis(), currentTemperature, highTemperature, lowTemperature, weatherCode, forecastBeans);
+        } else if (i2 == 11) {
+            VpSdk.getInstance().setWeather(city, System.currentTimeMillis(), currentTemperature, highTemperature, lowTemperature, weatherCode, forecastBeans);
+        } else {
+            if (i2 != 12) {
+                return;
+            }
+            WkSdk.getInstance().setWeather(city, System.currentTimeMillis(), currentTemperature, highTemperature, lowTemperature, weatherCode, forecastBeans);
+        }
+    }
+
+    public void otherSetting(Context context) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            if (this.mWristbandManager.isConnected()) {
+                FunctionConfig functionConfig = this.mWristbandManager.getWristbandConfig().getFunctionConfig();
+                functionConfig.setFlagEnable(0, SharedPreferencesUtil.getInstance().getUserWearHand() == 1);
+                functionConfig.setFlagEnable(1, false);
+                functionConfig.setFlagEnable(2, !SharedPreferencesUtil.getInstance().is24TimeStyle());
+                functionConfig.setFlagEnable(3, StringUtils.equals(context.getString(R.string.public_british), SharedPreferencesUtil.getInstance().getLabel()));
+                functionConfig.setFlagEnable(4, !SharedPreferencesUtil.getInstance().isCentigradeUnit());
+                functionConfig.setFlagEnable(7, SharedPreferencesUtil.getInstance().isTargetReminder());
+                this.mWristbandManager.setFunctionConfig(functionConfig).observeOn(AndroidSchedulers.mainThread()).subscribe(new Action() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda13
+                    @Override // io.reactivex.functions.Action
+                    public final void run() {
+                        LogUtils.d("其他设置成功");
+                    }
+                }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda14
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) {
+                        LogUtils.e("其他设置失败");
+                    }
+                });
+                return;
+            }
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().otherSetting();
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().setSwitchState(this.mZhBraceletService, this.mContext, null, null, false);
+            return;
+        }
+        if (i2 == 4) {
+            CoolHotSdk.getInstance().otherSetting();
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(25, "打开来电拒接", false);
+            this.mBleMessageQueue.addTask(24, "同步单位", false);
+            this.mBleMessageQueue.addTask(2, "设置用户信息", false);
+        } else {
+            if (i2 == 11) {
+                VpSdk.getInstance().otherSetting();
+                return;
+            }
+            if (i2 == 12) {
+                setUserInfo();
+                WkSdk.getInstance().otherSetting();
+            } else {
+                if (i2 != 14) {
+                    return;
+                }
+                DwSdk.getInstance().otherSetting();
+            }
+        }
+    }
+
+    public void strengthenTest(boolean isEnhancedMeasurement) {
+        if (this.type == 1 && this.mWristbandManager.isConnected()) {
+            FunctionConfig functionConfig = this.mWristbandManager.getWristbandConfig().getFunctionConfig();
+            functionConfig.setFlagEnable(1, isEnhancedMeasurement);
+            this.mWristbandManager.setFunctionConfig(functionConfig).observeOn(AndroidSchedulers.mainThread()).subscribe(new Action() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda44
+                @Override // io.reactivex.functions.Action
+                public final void run() {
+                    LogUtils.d("加强测试成功");
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda45
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) {
+                    LogUtils.e("加强监测设置失败");
+                }
+            });
+        }
+    }
+
+    public void womenHealthy(Calendar startCalendar, int duration, int intervalPeriod, int mode) {
+        Calendar calendar = Calendar.getInstance();
+        this.mCalendar = calendar;
+        calendar.setTimeInMillis(SharedPreferencesUtil.getInstance().getMenstrualRemindTime().longValue());
+        int i2 = this.mCalendar.get(11);
+        int i3 = this.mCalendar.get(12);
+        int i4 = this.type;
+        if (i4 == 1) {
+            WristbandManager wristbandManager = this.mWristbandManager;
+            if (wristbandManager != null && wristbandManager.isConnected() && this.mWristbandManager.getWristbandConfig().getWristbandVersion().isWomenHealthyEnabled()) {
+                WomenHealthyConfig womenHealthyConfig = new WomenHealthyConfig();
+                womenHealthyConfig.setMode(mode + 1);
+                womenHealthyConfig.setMenstruationLatest(startCalendar.getTime());
+                womenHealthyConfig.setMenstruationDuration(duration);
+                womenHealthyConfig.setMenstruationCycle(intervalPeriod);
+                SharedPreferencesUtil sharedPreferencesUtil = SharedPreferencesUtil.getInstance();
+                if (sharedPreferencesUtil.isMenstrualRemind()) {
+                    womenHealthyConfig.setMenstruationAdvance(sharedPreferencesUtil.getMenstrualAdvance());
+                    womenHealthyConfig.setPregnancyRemindType(sharedPreferencesUtil.getPregnancyRemindType());
+                    womenHealthyConfig.setRemindTime((i2 * 60) + i3);
+                }
+                this.mWristbandManager.setWomenHealthyConfig(womenHealthyConfig).observeOn(AndroidSchedulers.mainThread()).subscribe(new Action() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda15
+                    @Override // io.reactivex.functions.Action
+                    public final void run() {
+                        LogUtils.d("女性健康设置成功");
+                    }
+                }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda16
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) {
+                        LogUtils.d("女性健康设置失败");
+                    }
+                });
+                return;
+            }
+            return;
+        }
+        if (i4 == 2) {
+            SharedPreferencesUtil sharedPreferencesUtil2 = SharedPreferencesUtil.getInstance();
+            LogUtils.d("clx", "是否提醒：" + sharedPreferencesUtil2.isMenstrualRemind());
+            FissionSdk.getInstance().setFemalePhysiology(startCalendar, duration, intervalPeriod, mode, sharedPreferencesUtil2.getMenstrualAdvance(), sharedPreferencesUtil2.getPregnancyRemindType(), (i2 * 60) + i3, sharedPreferencesUtil2.isMenstrualRemind());
+            return;
+        }
+        if (i4 == 3) {
+            ZhSdk.getInstance().setPhysiologicalCycleInfo(this.mZhBraceletService, startCalendar, duration, intervalPeriod);
+            return;
+        }
+        if (i4 == 5) {
+            this.mBleMessageQueue.addTask(38, "同步生理周期", String.valueOf(DateUtil.getTimeId(startCalendar)), duration, intervalPeriod, false);
+            return;
+        }
+        if (i4 == 14) {
+            DwSdk.getInstance().setWomenHealthy(startCalendar, duration, intervalPeriod, mode);
+        } else if (i4 == 11) {
+            VpSdk.getInstance().setWomenHealthy(startCalendar, duration, intervalPeriod, mode);
+        } else {
+            if (i4 != 12) {
+                return;
+            }
+            WkSdk.getInstance().setWomenHealthy(startCalendar, duration, intervalPeriod, mode);
+        }
+    }
+
+    public void sendDialLayout(DialCustomEntity dialCustomEntity) {
+        int i2 = this.type;
+        if (i2 == 3) {
+            ZhSdk.getInstance().sendDialLayout(dialCustomEntity);
+        } else {
+            if (i2 != 5) {
+                return;
+            }
+            this.mBleMessageQueue.addTask(31, "准备自定义表盘", true);
+        }
+    }
+
+    public void startCreateDial(Context context, File path, DialCustomEntity entity) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().startCreateDial(this.mWristbandManager, context, path, entity);
+            return;
+        }
+        if (i2 == 2) {
+            if (SharedPreferencesUtil.getInstance().getConnectState() == 1) {
+                FissionSdk.getInstance().startCreateDial(entity);
+                return;
+            } else {
+                EventBus.getDefault().post(new ProgressEvent(4, 201, R.string.public_sync_dial_fail_disconnect, 0));
+                return;
+            }
+        }
+        if (i2 == 3) {
+            entity.setData(LinWearUtil.getBytes(path.getAbsolutePath()));
+            ZhSdk.getInstance().startCreateDial(entity);
+            return;
+        }
+        if (i2 == 4) {
+            if (SharedPreferencesUtil.getInstance().getConnectState() == 1) {
+                this.mBleMessageQueue.addTask(22, "自定义表盘升级", path.getAbsolutePath(), entity, false, true);
+                return;
+            } else {
+                EventBus.getDefault().post(new ProgressEvent(1, 201, R.string.public_sync_dial_fail_disconnect, 0));
+                return;
+            }
+        }
+        if (i2 != 5) {
+            if (i2 == 11) {
+                VpSdk.getInstance().startCreateDial(entity);
+                return;
+            } else if (i2 == 12) {
+                WkSdk.getInstance().startCreateDial(context, entity);
+                return;
+            } else {
+                if (i2 != 14) {
+                    return;
+                }
+                DwSdk.getInstance().syncDial(4, "", entity);
+                return;
+            }
+        }
+        try {
+            PicUtils.getInstance().setFolderDial(ZipUtils.unzipFile(path, new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "")).get(0).getAbsolutePath());
+            if (entity.isSync()) {
+                if (SPUtil.getInstance(context).getBleBatteryValue() > 30) {
+                    this.mBleMessageQueue.addTask(22, "自定义表盘升级", path.getAbsolutePath(), entity, false, true);
+                    return;
+                } else {
+                    EventBus.getDefault().post(new ProgressEvent(1, 201, R.string.public_battery_low, 0));
+                    return;
+                }
+            }
+            EventBus.getDefault().post(new ProgressEvent(1, 203, 0, 0));
+        } catch (IOException e2) {
+            e2.printStackTrace();
+        }
+    }
+
+    public void newCustomDial(Context context, FissionCustomDialUtil.CustomDialModel customDialModel) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().newCustomDial(context, customDialModel);
+    }
+
+    public void startDfu(Context context, File path, int syncType, long dialId) {
+        int i2 = this.type;
+        if (i2 == 11) {
+            if (syncType == 2) {
+                VpSdk.getInstance().startDfu(path.getAbsolutePath());
+                return;
+            } else {
+                VpSdk.getInstance().syncDial(path.getAbsolutePath());
+                return;
+            }
+        }
+        if (i2 == 12) {
+            if (syncType == 2) {
+                WkSdk.getInstance().startDfu(context, path.getAbsolutePath());
+                return;
+            } else {
+                WkSdk.getInstance().syncDial(context, path.getAbsolutePath());
+                return;
+            }
+        }
+        if (i2 == 14) {
+            if (syncType == 2 || syncType == 13) {
+                DwSdk.getInstance().startDfu(path.getAbsolutePath(), syncType == 13);
+                return;
+            } else {
+                DwSdk.getInstance().syncDial(1, path.getPath(), new DialCustomEntity());
+                return;
+            }
+        }
+        switch (i2) {
+            case 1:
+                if (this.mWristbandManager.isConnected()) {
+                    TbSdk.getInstance().startDfu(context, path.getAbsolutePath(), syncType);
+                } else {
+                    EventBus.getDefault().post(new ProgressEvent(syncType, 201, R.string.public_device_disconnected, 0));
+                }
+                break;
+            case 2:
+                if (SharedPreferencesUtil.getInstance().getConnectState() != 1) {
+                    EventBus.getDefault().post(new ProgressEvent(syncType, 201, R.string.public_device_disconnected, 0));
+                } else if (syncType == 3) {
+                    FissionSdk.getInstance().pushSportData(path);
+                } else {
+                    FissionSdk.getInstance().readyStartDfu(path, syncType, dialId);
+                }
+                break;
+            case 3:
+                ZhBraceletService zhBraceletService = this.mZhBraceletService;
+                if (zhBraceletService != null) {
+                    if (zhBraceletService.getBleConnectState()) {
+                        ZhSdk.getInstance().startDfu(this.mZhBraceletService, context, path.getAbsolutePath(), syncType == 2);
+                    } else {
+                        EventBus.getDefault().post(new ProgressEvent(syncType, 201, R.string.public_device_disconnected, 0));
+                    }
+                }
+                break;
+            case 4:
+                if (syncType == 2) {
+                    this.mBleMessageQueue.addTask(23, "开始固件升级", path.getAbsolutePath(), true, true);
+                } else if (SharedPreferencesUtil.getInstance().getConnectState() == 1) {
+                    this.mBleMessageQueue.addTask(19, "开始表盘升级", path.getAbsolutePath(), false, true);
+                } else {
+                    EventBus.getDefault().post(new ProgressEvent(syncType, 201, R.string.public_device_disconnected, 0));
+                }
+                break;
+            case 5:
+                if (syncType == 1) {
+                    if (SPUtil.getInstance(context).getBleBatteryValue() == 0) {
+                        EventBus.getDefault().post(new ProgressEvent(1, 201, R.string.public_device_loading_try_late, 0));
+                    } else if (SPUtil.getInstance(context).getBleBatteryValue() > 30) {
+                        this.mBleMessageQueue.addTask(19, "开始表盘升级", path.getAbsolutePath(), false, true);
+                    } else {
+                        EventBus.getDefault().post(new ProgressEvent(1, 201, R.string.public_battery_low, 0));
+                    }
+                    break;
+                } else if (syncType == 2) {
+                    UTESdk.getInstance().startDfu(Updates.getInstance(this.mContext), context, path.toString(), true);
+                    break;
+                }
+                break;
+        }
+    }
+
+    public void getDeviceId() {
+        int i2 = this.type;
+        if (i2 == 1) {
+            WristbandManager wristbandManager = this.mWristbandManager;
+            if (wristbandManager != null) {
+                this.mDialInfoDisposable = wristbandManager.requestDialBinInfo().subscribeOn(Schedulers.newThread()).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda1
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) throws Exception {
+                        SdkManager.lambda$getDeviceId$42((DialBinInfo) obj);
+                    }
+                }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda2
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) throws Exception {
+                        SdkManager.lambda$getDeviceId$43((Throwable) obj);
+                    }
+                });
+                return;
+            }
+            return;
+        }
+        if (i2 == 3) {
+            String deviceNum = SharedPreferencesUtil.getInstance().getDeviceNum();
+            if (StringUtils.equals(deviceNum, "10083")) {
+                return;
+            }
+            StringUtils.equals(deviceNum, "10109");
+            return;
+        }
+        if (i2 == 5) {
+            SharedPreferencesUtil.getInstance().setDialLcd(HiSiliconSppCmdID.CTRL_EN_SN3);
+        } else if (isSupportConfig(5, new String[0])) {
+            SharedPreferencesUtil.getInstance().setDialLcd("1");
+        } else {
+            SharedPreferencesUtil.getInstance().setDialLcd("7");
+        }
+    }
+
+    static /* synthetic */ void lambda$getDeviceId$42(DialBinInfo dialBinInfo) throws Exception {
+        LogUtils.d("clx", "----------dialBinInfo.getToolVersion():" + dialBinInfo.getToolVersion());
+        SharedPreferencesUtil.getInstance().setDialLcd(String.valueOf(dialBinInfo.getLcd()));
+        SharedPreferencesUtil.getInstance().setDialVersion(dialBinInfo.getToolVersion());
+    }
+
+    public void dialInfoDispose() {
+        Disposable disposable = this.mDialInfoDisposable;
+        if (disposable != null) {
+            disposable.dispose();
+        }
+    }
+
+    public void currentVolume(int streamVolume, int streamMaxVolume) {
+        int i2 = this.type;
+        if (i2 == 2) {
+            MusicConfig musicConfig = new MusicConfig();
+            musicConfig.setCurrentVolume(streamVolume);
+            musicConfig.setMaxVolume(streamMaxVolume);
+            FissionSdkBleManage.getInstance().setMusicVolume(musicConfig);
+            return;
+        }
+        if (i2 == 5) {
+            this.mBleMessageQueue.addTask(36, "同步音量信息", false, "", (int) ((streamVolume / streamMaxVolume) * 100.0f), false);
+        } else if (i2 == 11) {
+            VpSdk.getInstance().setMusicVolume((int) ((streamVolume / streamMaxVolume) * 100.0f));
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().setMusicVolume((int) ((streamVolume / streamMaxVolume) * 100.0f));
+        }
+    }
+
+    public void currentMusicInfo(boolean playState, String musicName, int streamVolume, int streamMaxVolume, int progress, int duration) {
+        if (SharedPreferencesUtil.getInstance().getConnectState() != 1) {
+            return;
+        }
+        int i2 = this.type;
+        if (i2 == 2) {
+            FissionSdk.getInstance().nowMusicInfo(playState, musicName, streamVolume, streamMaxVolume, progress, duration);
+            return;
+        }
+        if (i2 == 3) {
+            ZhSdk.getInstance().nowMusicInfo(this.mZhBraceletService, playState, musicName, streamVolume, streamMaxVolume);
+            return;
+        }
+        if (i2 == 5) {
+            int i3 = (int) ((streamVolume / streamMaxVolume) * 100.0f);
+            LogUtils.d("clx", "streamVolume:" + streamVolume + "streamMaxVolume:" + streamMaxVolume + "percent:" + i3);
+            this.mBleMessageQueue.addTask(37, "同步音乐信息", playState, musicName, i3, false);
+        } else if (i2 == 11) {
+            VpSdk.getInstance().nowMusicInfo(playState, musicName, (int) ((streamVolume / streamMaxVolume) * 100.0f));
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().nowMusicInfo(playState, musicName);
+        }
+    }
+
+    public void reminderMode() {
+        if (this.type != 4) {
+            return;
+        }
+        CoolHotSdk.getInstance().reminderMode();
+    }
+
+    public void reminderNum(int num) {
+        if (this.type != 5) {
+            return;
+        }
+        this.mBleMessageQueue.addTask(21, "震动次数", num, true);
+    }
+
+    public void screenTime() {
+        int i2 = this.type;
+        if (i2 == 2) {
+            FissionSdk.getInstance().setWristTime();
+        } else {
+            if (i2 != 5) {
+                return;
+            }
+            this.mBleMessageQueue.addTask(26, "亮屏时长", false);
+        }
+    }
+
+    public void stopVibration() {
+        if (this.type != 5) {
+            return;
+        }
+        this.mBleMessageQueue.addTask(27, "接听or挂断电话，停止震动", true);
+    }
+
+    public void takeMedicineRemind(boolean isRemind, Calendar startCalendar, Calendar endCalendar, int interval) {
+        ZhSdk.getInstance().takeMedicineRemind(this.mZhBraceletService, isRemind, startCalendar, endCalendar, interval);
+    }
+
+    public void meetingRemind(boolean isRemind, Calendar startCalendar) {
+        ZhSdk.getInstance().meetingRemind(this.mZhBraceletService, isRemind, startCalendar);
+    }
+
+    public void taskNext() {
+        BleMessageQueue bleMessageQueue;
+        if (this.type == 5 && (bleMessageQueue = this.mBleMessageQueue) != null) {
+            bleMessageQueue.next();
+        }
+    }
+
+    public List<String> getDevice() {
+        ArrayList arrayList = new ArrayList();
+        Iterator<CommonConfigEntity> it2 = DbManager.getDaoSession().getCommonConfigEntityDao().loadAll().iterator();
+        while (it2.hasNext()) {
+            arrayList.add(it2.next().getBleName());
+        }
+        LogUtils.d("后台支持搜索的设备数量：" + arrayList.size());
+        return arrayList;
+    }
+
+    public String getWatchImage(String adapterNum) {
+        CommonConfigEntity commonConfigEntityUnique = DbManager.getDaoSession().getCommonConfigEntityDao().queryBuilder().where(CommonConfigEntityDao.Properties.AdapterNum.eq(adapterNum), new WhereCondition[0]).build().unique();
+        return commonConfigEntityUnique != null ? commonConfigEntityUnique.getUrl() : "";
+    }
+
+    public boolean isSupportConfig(int supportType, String... deviceNums) {
+        CommonConfigEntity commonConfigEntityUnique = DbManager.getDaoSession().getCommonConfigEntityDao().queryBuilder().where(CommonConfigEntityDao.Properties.AdapterNum.eq(deviceNums.length == 0 ? SharedPreferencesUtil.getInstance().getDeviceNum() : deviceNums[0]), new WhereCondition[0]).build().unique();
+        switch (supportType) {
+            case 1:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportBp() == 1;
+            case 2:
+                return commonConfigEntityUnique == null || commonConfigEntityUnique.getIsSupportSpo() == 1;
+            case 3:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportMenstrual() == 1;
+            case 4:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportSportHrWarning() == 1;
+            case 5:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getWatchType() == 1;
+            case 6:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportAlarmClock() == 1;
+            case 7:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportDnd() == 1;
+            case 8:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportDndTime() == 1;
+            case 9:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportSportPush() == 1;
+            case 10:
+                if (SharedPreferencesUtil.getInstance().getSdkType() == 1) {
+                    try {
+                        return this.mWristbandManager.getWristbandConfig().getWristbandVersion().isExtContacts();
+                    } catch (Exception unused) {
+                        LogUtils.d("获取是否支持联系人失败");
+                        return false;
+                    }
+                }
+                if (SharedPreferencesUtil.getInstance().getSdkType() == 11 || SharedPreferencesUtil.getInstance().getSdkType() == 14) {
+                    return true;
+                }
+                return SPUtils.getInstance().getBoolean(SpKey.SUPPORT_CALL_CONTACT);
+            case 11:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportBtConnect() == 1;
+            case 12:
+            case 20:
+            case 21:
+            case 29:
+            case 35:
+            case 44:
+            case 45:
+            default:
+                return false;
+            case 13:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportAlarmClockRemark() == 1;
+            case 14:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportWristLighting() == 1;
+            case 15:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportSportTarget() == 1;
+            case 16:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportTemperature() == 1;
+            case 17:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportBusinessCard() == 1;
+            case 18:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportPaymentCode() == 1;
+            case 19:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportMentalStress() == 1;
+            case 22:
+                return (this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_SET_BO_DETECTION_SWITCH)) || this.type == 11;
+            case 23:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_SET_MS_DETECTION_SWITCH);
+            case 24:
+                int i2 = this.type;
+                return i2 == 11 || (i2 == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_SET_BP_DETECTION_SWITCH));
+            case 25:
+                return this.type == 11;
+            case 26:
+                int i3 = this.type;
+                return i3 == 11 || (i3 == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_SET_BS_DETECTION_SWITCH));
+            case 27:
+                int i4 = this.type;
+                return i4 == 11 || (i4 == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_SET_BLOOD_DETECTION_SWITCH));
+            case 28:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_ANTI_ALIASING);
+            case 30:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportBloodGlucose() == 1;
+            case 31:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportBloodComposition() == 1;
+            case 32:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportBodyComposition() == 1;
+            case 33:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportWater() == 1;
+            case 34:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_NOTES_REMINDERS);
+            case 36:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_SOS_CONTACT);
+            case 37:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_QUICK_REPLY);
+            case 38:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_JS_APP);
+            case 39:
+                if (this.type == 14) {
+                    return DwSdk.getInstance().isConfigContact();
+                }
+                return SPUtils.getInstance().getBoolean(SpKey.SUPPORT_CONTACT_CONFIG);
+            case 40:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_MULTIMEDIA);
+            case 41:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportAiDial() == 1;
+            case 42:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_RINGTONE_SETTING);
+            case 43:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_MSC_ABSOLUTE_VALUE);
+            case 46:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_DEVICE_OFFLINE_LOG);
+            case 47:
+                return this.type == 2 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && !FissionSdkBleManage.getInstance().isSppConnect();
+            case 48:
+                return this.type == 2 && (SPUtils.getInstance().getBoolean(SpKey.SUPPORT_JSI_UUID) || StringUtils.equals("Q1601", SharedPreferencesUtil.getInstance().getDeviceNum()));
+            case 49:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_JS_APP) && commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportWatchSpace() != 2;
+            case 50:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_OFFLINE_VOICE);
+            case 51:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportAiAggregationChina() == 1;
+            case 52:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportAiAggregationOverseas() == 1;
+            case 53:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getMeetingChannel() > 1;
+            case 54:
+            case 55:
+                return true;
+            case 56:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_WATCH_PHOTO_ALBUM);
+            case 57:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_MULTIMEDIA_MUSIC);
+            case 58:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_MULTIMEDIA_VIDEO);
+            case 59:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_MULTIMEDIA_EBOOK);
+            case 60:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_MOTION_SENSING_GAMES);
+            case 61:
+                return commonConfigEntityUnique != null && commonConfigEntityUnique.getIsSupportOhJsAppStore() == 1;
+            case 62:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_NFC);
+            case 63:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_AIR_PRESSURE);
+            case 64:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_WX);
+            case 65:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_PRIVATE_BLOOD_PRESSURE_SWITCH);
+            case 66:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_PRIVATE_BLOOD_SUGAR_SWITCH);
+            case 67:
+                return this.type == 2 && SPUtils.getInstance().getBoolean(SpKey.SUPPORT_PRIVATE_BLOOD_SWITCH);
+        }
+    }
+
+    public int getSdkType(String adapterNum) {
+        int i2 = StringUtils.equals("99", adapterNum) ? 1 : 2;
+        CommonConfigEntity commonConfigEntityUnique = DbManager.getDaoSession().getCommonConfigEntityDao().queryBuilder().where(CommonConfigEntityDao.Properties.AdapterNum.eq(adapterNum), new WhereCondition[0]).limit(1).unique();
+        return commonConfigEntityUnique != null ? commonConfigEntityUnique.getSdkType() : i2;
+    }
+
+    public int getConfigCount(int config) {
+        CommonConfigEntity commonConfigEntityUnique = DbManager.getDaoSession().getCommonConfigEntityDao().queryBuilder().where(CommonConfigEntityDao.Properties.AdapterNum.eq(SharedPreferencesUtil.getInstance().getDeviceNum()), new WhereCondition[0]).build().unique();
+        if (config == 20) {
+            if (commonConfigEntityUnique == null) {
+                return 5;
+            }
+            return commonConfigEntityUnique.getAlarmCount();
+        }
+        if (config != 21) {
+            if (config == 44) {
+                return 4;
+            }
+            if (config != 45) {
+                return 0;
+            }
+            if (commonConfigEntityUnique == null) {
+                return 1;
+            }
+            return commonConfigEntityUnique.getAGpsType();
+        }
+        if (this.type != 2 || !SPUtils.getInstance().getBoolean(SpKey.SUPPORT_EXERCISE_MORE_PUSH)) {
+            return 1;
+        }
+        HardWareInfo hardWareInfo = FissionSdk.getInstance().getHardWareInfo();
+        if (hardWareInfo != null) {
+            return hardWareInfo.getPushSportNum();
+        }
+        return 20;
+    }
+
+    public void setDialComponents() {
+        if (this.type == 1 && this.mWristbandManager.isConnected()) {
+            this.mWristbandManager.setDialComponents(0, null).observeOn(AndroidSchedulers.mainThread()).subscribe(new Action() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda3
+                @Override // io.reactivex.functions.Action
+                public final void run() {
+                    LogUtils.d("设置组件成功");
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.sdk.SdkManager$$ExternalSyntheticLambda4
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) {
+                    LogUtils.d("设置组件失败");
+                }
+            });
+        }
+    }
+
+    public void queryBandCurrentDisplaySports() {
+        if (this.type != 5) {
+            return;
+        }
+        this.mBleMessageQueue.addTask(34, "查询手环当然运动", false);
+    }
+
+    public void setBandDisplaySportList(List<Integer> integers) {
+        if (this.type != 5) {
+            return;
+        }
+        this.mBleMessageQueue.addTask(35, "设置手环运动", integers, false);
+    }
+
+    public void realTimeSteps(boolean isOpen) {
+        int i2 = this.type;
+        if (i2 != 2) {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().controlStream(isOpen);
+        } else {
+            if (Constant.INSTANCE.getIN_GAME()) {
+                return;
+            }
+            FissionSdk.getInstance().controlStream(isOpen);
+        }
+    }
+
+    public boolean isScreen() {
+        return this.isScreen;
+    }
+
+    public void isStartWork(boolean isWork) {
+        this.isScreen = isWork;
+        if (this.type != 2) {
+            return;
+        }
+        if (isWork) {
+            FissionSdkBleManage.getInstance().startCheckWork();
+        } else {
+            FissionSdkBleManage.getInstance().stopCheckWork();
+        }
+    }
+
+    public void startSport(int sportTimeId, int sportType, int duration, int sportState) {
+        LogUtils.d("clx", "-------开始运动");
+        this.mSportType = sportType;
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().sportStart(this.mWristbandManager, sportTimeId, sportType);
+        } else {
+            if (i2 != 2) {
+                return;
+            }
+            this.isEndSport = false;
+            FissionSdk.getInstance().controlGpsSport(sportType, sportState, duration);
+        }
+    }
+
+    public void pauseSport(int calories, int duration) {
+        EventBus.getDefault().post(new SportRealTimeStatusEvent(false, 2));
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().pauseSport(this.mWristbandManager);
+        } else {
+            if (i2 != 2) {
+                return;
+            }
+            FissionSdk.getInstance().controlGpsSport(this.mSportType, 2, duration);
+        }
+    }
+
+    public void resumeSport(SportEntity entity) {
+        EventBus.getDefault().post(new SportRealTimeStatusEvent(false, 3));
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().resumeSport(this.mWristbandManager, entity);
+        } else {
+            if (i2 != 2) {
+                return;
+            }
+            FissionSdk.getInstance().controlGpsSport(this.mSportType, 3, entity.getDuration());
+        }
+    }
+
+    public void endSport(int sportTimeId, int duration) {
+        EventBus.getDefault().post(new SportRealTimeStatusEvent(false, 0));
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().endSport(this.mWristbandManager, sportTimeId);
+        } else {
+            if (i2 != 2) {
+                return;
+            }
+            this.isEndSport = true;
+            FissionSdk.getInstance().controlGpsSport(this.mSportType, 0, duration);
+        }
+    }
+
+    public void getSportRealTimeData() {
+        if (this.type != 1) {
+            return;
+        }
+        TbSdk.getInstance().getSportRealTimeData(this.mWristbandManager);
+    }
+
+    public void syncGpsData(SportEntity sportEntity) {
+        LogUtils.d("同步gps数据");
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().setSportEntity(sportEntity);
+        } else if (i2 == 2 && sportEntity.getDuration() % 2 == 0) {
+            FissionSdk.getInstance().syncGpsData(sportEntity);
+        }
+    }
+
+    public void getSportRealTimeStatus() {
+        if (this.type != 1) {
+            return;
+        }
+        TbSdk.getInstance().getSportRealTimeStatus(this.mWristbandManager);
+    }
+
+    public void requestSportRealTimeStatus() {
+        int i2 = this.type;
+        if (i2 != 1) {
+            if (i2 == 2) {
+                if (SharedPreferencesUtil.getInstance().getConnectState() == 1) {
+                    if (SPUtils.getInstance().getBoolean(SpKey.SUPPORT_GPS_SPORTS)) {
+                        FissionSdkBleManage.getInstance().getSportState();
+                        return;
+                    } else {
+                        EventBus.getDefault().post(new SportRealTimeStatusEvent(true, 9));
+                        return;
+                    }
+                }
+                EventBus.getDefault().post(new SportRealTimeStatusEvent(true, 8));
+                return;
+            }
+            LogUtils.d("未连接设备，开启运动");
+            EventBus.getDefault().post(new SportRealTimeStatusEvent(true, 8));
+            return;
+        }
+        if (SharedPreferencesUtil.getInstance().getConnectState() == 1) {
+            WristbandManager wristbandManager = this.mWristbandManager;
+            if (wristbandManager != null && wristbandManager.getWristbandConfig() != null && this.mWristbandManager.getWristbandConfig().getWristbandVersion() != null && this.mWristbandManager.getWristbandConfig().getWristbandVersion().isSportConnectivity()) {
+                TbSdk.getInstance().requestSportRealTimeStatus(this.mWristbandManager);
+                return;
+            } else {
+                EventBus.getDefault().post(new SportRealTimeStatusEvent(true, 9));
+                return;
+            }
+        }
+        EventBus.getDefault().post(new SportRealTimeStatusEvent(true, 8));
+    }
+
+    public boolean isSyncData() {
+        if (this.type == 1) {
+            return TbSdk.getInstance().isSynchronizing();
+        }
+        return FissionSdk.getInstance().isSynchronizing();
+    }
+
+    public boolean isSupportMeasureData() {
+        int i2 = this.type;
+        if (i2 != 1) {
+            return i2 == 2;
+        }
+        if (SharedPreferencesUtil.getInstance().getConnectState() == 1) {
+            return this.mWristbandManager.getWristbandConfig().getWristbandVersion().isMeasureDataSyncable();
+        }
+        return false;
+    }
+
+    public void setContactsList(List<ContactsEntity> entities, boolean isEmergencyContact) {
+        int i2 = this.type;
+        if (i2 == 1) {
+            TbSdk.getInstance().setContactsList(this.mWristbandManager, entities);
+            return;
+        }
+        if (i2 == 2) {
+            FissionSdk.getInstance().setContactsList(entities, isEmergencyContact);
+        } else if (i2 == 11) {
+            VpSdk.getInstance().setContactsList(entities);
+        } else {
+            if (i2 != 14) {
+                return;
+            }
+            DwSdk.getInstance().setContactsList(entities);
+        }
+    }
+
+    public void setQRCode(int QRType, String code) {
+        if (this.type != 1) {
+            return;
+        }
+        TbSdk.getInstance().setPersonalBusinessCard(this.mWristbandManager, QRType, code);
+    }
+
+    public void pushMoreSport(List<File> files) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().pushMoreSportData(files);
+    }
+
+    public void pushMultimediaFile(File file, int syncType, String resId, long timestampId) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().pushMultimediaFile(file, syncType, resId, timestampId);
+    }
+
+    public void getSportListInfo() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getSportListInfo();
+    }
+
+    public void updateAGps(List<File> files) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().updateAGps(files);
+    }
+
+    public void measuringData(int measuringType) {
+        if (this.type != 11) {
+            return;
+        }
+        VpSdk.getInstance().measuringData(measuringType);
+    }
+
+    public void stopMeasuringData(int measuringType) {
+        if (this.type != 11) {
+            return;
+        }
+        VpSdk.getInstance().stopMeasuringData(measuringType);
+    }
+
+    public void getNotUsingNoteId() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getNotUsingNoteId();
+    }
+
+    public void setNotesReminders(ScheduleEntity scheduleEntity) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setNotesReminders(scheduleEntity);
+    }
+
+    public void getNotesReminders() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getNotesReminders();
+    }
+
+    public void installJsApp(AppDetailsEntity entity, String filePath) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().installJsApp(entity, filePath);
+    }
+
+    public void uninstallJsApp(String pageName, String version, int size, int timestampId) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().uninstallJsApp(pageName, version, size, timestampId);
+    }
+
+    public void deleteMultimediaFileInfoList(MultimediaModel multimediaModel, int fileType) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().deleteMultimediaFileInfoList(multimediaModel.getFileName(), multimediaModel.getFileSize(), multimediaModel.getTimestampId(), multimediaModel.getResId(), fileType);
+    }
+
+    public void getInstallInfo(int fileType) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getInstallInfo(fileType);
+    }
+
+    public void getDiskSpaceInfo() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getDiskSpaceInfo();
+    }
+
+    public void setRingtoneList(RingtoneEntity ringtoneEntity) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setRingtoneList(ringtoneEntity);
+    }
+
+    public void getRingtoneList() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getRingtoneList();
+    }
+
+    public void downloadLog(String path) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().downloadLog(path);
+    }
+
+    public void setOfflineVoiceAuthorizationCode(String authorizationCode) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setOfflineVoiceAuthorizationCode(authorizationCode);
+    }
+
+    public void setOfflineVoiceSwitchState(boolean state) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setOfflineVoiceSwitchState(state);
+    }
+
+    public void getOfflineVoiceAuthorizeState(boolean isAutoAuth) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getOfflineVoiceAuthorizeState(isAutoAuth);
+    }
+
+    public void pushMoreDayAgpsData() {
+        if (FissionSdk.taskNum == 0 && !HiSiliconFileTransferUtils.getInstance().isTransmitting()) {
+            Calendar calendar = Calendar.getInstance();
+            int i2 = 0;
+            calendar.set(11, 0);
+            calendar.set(12, 0);
+            calendar.set(13, 0);
+            calendar.set(14, 0);
+            String strMillis2String = TimeUtils.millis2String(calendar.getTimeInMillis(), "yyyy-MM-dd");
+            if (SharedPreferencesUtil.getInstance().getConnectState() != 1 || !SharedPreferencesUtil.getInstance().isPushedAgpsData(strMillis2String)) {
+                LogUtils.d("wl", "-----pushMoreDayAgpsData---连接状态：" + (SharedPreferencesUtil.getInstance().getConnectState() == 1) + ", 当天星历是否同步：" + SharedPreferencesUtil.getInstance().isPushedAgpsData(strMillis2String));
+                return;
+            }
+            File file = new File(LinWearApplication.getInstance().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "more_day_agps_data.zip");
+            if (!file.exists() || SharedPreferencesUtil.getInstance().getPushMoreDayAgpsDataTime() == 0 || SharedPreferencesUtil.getInstance().getPushMoreDayAgpsDataTime() < calendar.getTimeInMillis()) {
+                if (file.exists() && SharedPreferencesUtil.getInstance().getPushMoreDayAgpsDataTime() != 0 && SharedPreferencesUtil.getInstance().getPushMoreDayAgpsDataTime() < calendar.getTimeInMillis()) {
+                    String str = LinWearApplication.getInstance().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) + "/moreDay/androidPgnssandroidPgnss/";
+                    file.delete();
+                    new File(str).delete();
+                    LogUtils.d("wl", "-----pushMoreDayAgpsData---多天星历文件已过期，删除缓存文件。");
+                }
+                new CommonContract.Presenter().getMoreDayAGPSFilePath();
+                LogUtils.d("wl", "-----pushMoreDayAgpsData---星历文件下载");
+            } else {
+                while (i2 < 2) {
+                    int i3 = i2 + 1;
+                    long j2 = 86400000 * i3;
+                    String strMillis2String2 = TimeUtils.millis2String(calendar.getTimeInMillis() + j2, "yyyy-MM-dd");
+                    String str2 = LinWearApplication.getInstance().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) + "/moreDay/androidPgnssandroidPgnss/";
+                    if (!SharedPreferencesUtil.getInstance().isPushedAgpsData(strMillis2String2)) {
+                        List<File> listListFilesInDir = FileUtils.listFilesInDir(str2 + (i2 + 2));
+                        if (listListFilesInDir.isEmpty()) {
+                            file.delete();
+                            new File(str2).delete();
+                            if (this.retryPushNum <= 3) {
+                                pushMoreDayAgpsData();
+                                LogUtils.d("wl", "-----pushMoreDayAgpsData---解压文件目录没有找到对应日期的星历文件，重新下载");
+                            } else {
+                                LogUtils.d("wl", "-----pushMoreDayAgpsData---解压文件目录没有找到对应日期的星历文件，超出重新下载次数");
+                            }
+                        }
+                        updateAGps(listListFilesInDir);
+                        SharedPreferencesUtil.getInstance().setPushMoreDayAgpsDataTime(calendar.getTimeInMillis() + j2);
+                        LogUtils.d("wl", "-----pushMoreDayAgpsData---星历文件推送：" + listListFilesInDir.size() + ", 日期：" + strMillis2String2);
+                        break;
+                    }
+                    LogUtils.d("wl", "-----pushMoreDayAgpsData---星历文件已推送：" + strMillis2String2);
+                    if (i2 == 1) {
+                        LogUtils.d("wl", "-----pushMoreDayAgpsData---多天星历文件已经推送完毕");
+                    }
+                    i2 = i3;
+                }
+            }
+            this.retryPushNum++;
+            return;
+        }
+        LogUtils.d("wl", "-----pushMoreDayAgpsData---非空闲状态");
+    }
+
+    public void pushImageFile(Bitmap bitmap, long size) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().pushImageFile(bitmap, size);
+    }
+
+    public void setGameSwitch(boolean isOpen) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setGameSwitch(isOpen);
+    }
+
+    public void setPayId(String payId) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setAFlashPayId(payId);
+    }
+
+    public void getAllNfcCardInfo() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getAllNfcCardInfo();
+    }
+
+    public void getActivateNfcCardInfo() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getActivateNfcCardInfo();
+    }
+
+    public void createNfcDuplicateCard(NfcCardInfo cardInfo) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().createNfcDuplicateCard(cardInfo);
+    }
+
+    public void setNfcDuplicateCard(NfcCardInfo cardInfo) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setNfcDuplicateCard(cardInfo);
+    }
+
+    public void activateSpecifiedCard(NfcCardInfo cardInfo) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().activateSpecifiedCard(cardInfo);
+    }
+
+    public void modifySpecifiedCard(NfcCardInfo cardInfo) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().modifySpecifiedCard(cardInfo);
+    }
+
+    public void createBlankCard(NfcCardInfo cardInfo) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().createBlankCard(cardInfo);
+    }
+
+    public void disableCurrentCard() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().disableCurrentCard();
+    }
+
+    public void deleteAllCard() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().deleteAllCard();
+    }
+
+    public void deleteSpecifiedCard(NfcCardInfo cardInfo) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().deleteSpecifiedCard(cardInfo);
+    }
+
+    public void getSpecifiedCardRawData(NfcCardInfo cardInfo) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getSpecifiedCardRawData(cardInfo);
+    }
+
+    public void readDecryptionKeyData() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().readDecryptionKeyData();
+    }
+
+    public void setDecryptionKeyResult(String result) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setDecryptionKeyResult(result);
+    }
+
+    public void switchNfcCardReadingMode() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().switchNfcCardReadingMode();
+    }
+
+    public void setStandardAirPressureValue(int airPressure) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setStandardAirPressureValue(airPressure);
+    }
+
+    public void getPrivateBloodPressureMode() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getPrivateBloodPressureMode();
+    }
+
+    public void setPrivateBloodPressureMode(BloodPressurePara bloodPressurePara) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setPrivateBloodPressureMode(bloodPressurePara);
+    }
+
+    public void getPrivateBloodComponentMode() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getPrivateBloodComponentMode();
+    }
+
+    public void setPrivateBloodComponentMode(BloodComponentPara bloodComponentData) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setPrivateBloodComponentMode(bloodComponentData);
+    }
+
+    public void getPrivateBloodSugarMode() {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().getPrivateBloodSugarMode();
+    }
+
+    public void setPrivateBloodSugarMode(BloodSugarComponentPara bloodSugarComponentPara) {
+        if (this.type != 2) {
+            return;
+        }
+        FissionSdk.getInstance().setPrivateBloodSugarMode(bloodSugarComponentPara);
+    }
+}
