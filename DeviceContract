@@ -1,0 +1,1276 @@
+package com.lw.commonsdk.contracts;
+
+import android.app.Activity;
+import android.content.Context;
+import android.database.Cursor;
+import android.os.Environment;
+import android.provider.ContactsContract;
+import android.view.View;
+import android.widget.TextView;
+import androidx.fragment.app.FragmentActivity;
+import cn.hutool.core.text.CharSequenceUtil;
+import com.blankj.utilcode.util.CacheDoubleUtils;
+import com.blankj.utilcode.util.LogUtils;
+import com.blankj.utilcode.util.SPUtils;
+import com.blankj.utilcode.util.StringUtils;
+import com.blankj.utilcode.util.ToastUtils;
+import com.fission.wear.sdk.v2.constant.SpKey;
+import com.fission.wear.sdk.v2.utils.BaiDuAiUtils;
+import com.htsmart.wristband2.dial.DialDrawer;
+import com.lw.commonres.R;
+import com.lw.commonsdk.LinWearApplication;
+import com.lw.commonsdk.constants.Constant;
+import com.lw.commonsdk.contracts.bluetooth.BluetoothContract;
+import com.lw.commonsdk.contracts.kt.OpenAiContract;
+import com.lw.commonsdk.contracts.request.FissionOtaVersion;
+import com.lw.commonsdk.contracts.request.OtaInfo;
+import com.lw.commonsdk.data.RemoteDataStore;
+import com.lw.commonsdk.dialog.CustomPopupWindow;
+import com.lw.commonsdk.dialog.SelectorPhotoDialog;
+import com.lw.commonsdk.entities.AppTypeEntity;
+import com.lw.commonsdk.entities.BaseListResponseEntity;
+import com.lw.commonsdk.entities.BaseResponseEntity;
+import com.lw.commonsdk.entities.BleDeviceEntity;
+import com.lw.commonsdk.entities.ContactsEntities;
+import com.lw.commonsdk.entities.ContactsEntity;
+import com.lw.commonsdk.entities.DialBinEntity;
+import com.lw.commonsdk.entities.DialClassifyEntity;
+import com.lw.commonsdk.entities.DialCustomEntity;
+import com.lw.commonsdk.entities.FissionOtaEntity;
+import com.lw.commonsdk.entities.OtaEntity;
+import com.lw.commonsdk.entities.PublicEntity;
+import com.lw.commonsdk.event.ConnectedStateEvent;
+import com.lw.commonsdk.event.ProgressEvent;
+import com.lw.commonsdk.event.RefreshEvent;
+import com.lw.commonsdk.gen.AiChatEntity;
+import com.lw.commonsdk.gen.AiChatEntityDao;
+import com.lw.commonsdk.gen.AlarmEntity;
+import com.lw.commonsdk.gen.DbManager;
+import com.lw.commonsdk.gen.DeviceEntity;
+import com.lw.commonsdk.gen.DeviceEntityDao;
+import com.lw.commonsdk.interfaces.Callback;
+import com.lw.commonsdk.models.DeviceModel;
+import com.lw.commonsdk.rx.ResponseListObserver;
+import com.lw.commonsdk.rx.ResponseObserver;
+import com.lw.commonsdk.rx.RetryWithDelay;
+import com.lw.commonsdk.rx.Transformer;
+import com.lw.commonsdk.sdk.FissionSdk;
+import com.lw.commonsdk.sdk.SdkManager;
+import com.lw.commonsdk.utils.DateUtil;
+import com.lw.commonsdk.utils.LinWearUtil;
+import com.lw.commonsdk.utils.PermissionUtilSetting;
+import com.lw.commonsdk.utils.SharedPreferencesUtil;
+import com.lw.lib.AFlash;
+import com.lw.lib.data.ErrorCode;
+import com.lw.lib.data.SubscriptionInfo;
+import com.tbruyelle.rxpermissions2.RxPermissions;
+import io.reactivex.Flowable;
+import io.reactivex.Observable;
+import io.reactivex.ObservableEmitter;
+import io.reactivex.ObservableOnSubscribe;
+import io.reactivex.Observer;
+import io.reactivex.android.schedulers.AndroidSchedulers;
+import io.reactivex.disposables.Disposable;
+import io.reactivex.functions.Consumer;
+import io.reactivex.functions.Function;
+import io.reactivex.schedulers.Schedulers;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Comparator;
+import java.util.Iterator;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.function.ToLongFunction;
+import javax.net.ssl.SSLHandshakeException;
+import kotlin.Unit;
+import kotlin.jvm.functions.Function2;
+import kotlin.jvm.functions.Function5;
+import okhttp3.MediaType;
+import okhttp3.RequestBody;
+import okhttp3.ResponseBody;
+import org.greenrobot.eventbus.EventBus;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/* JADX INFO: loaded from: classes6.dex */
+public interface DeviceContract {
+
+    public interface View extends RequestContract.View {
+        default void onBack() {
+        }
+
+        default void renderBleDevice(List<BleDeviceEntity> entities) {
+        }
+
+        default void renderChatAnswer(String answer, String contentId) {
+        }
+
+        default void renderChatRecord(List<AiChatEntity> entities) {
+        }
+
+        default void renderContactsList(List<ContactsEntity> entities) {
+        }
+
+        default void renderDeviceList(List<DeviceModel> entities) {
+        }
+
+        default void renderDeviceType(List<AppTypeEntity> entities) {
+        }
+
+        default void renderDialClassify(List<DialClassifyEntity> entities) {
+        }
+
+        default void renderFissionOta(FissionOtaEntity fissionOtaEntity) {
+        }
+
+        default void renderOta(OtaEntity otaEntity) {
+        }
+
+        default void renderQueryContactsList(List<ContactsEntity> entities) {
+        }
+
+        default void renderRemindData(List<PublicEntity> entities) {
+        }
+
+        default void renderSpeechToText(String text) {
+        }
+
+        default void renderSpeechToTextFail(String text) {
+        }
+
+        default void requestFail() {
+        }
+
+        default void updateVersionError(int toastId) {
+        }
+
+        default void updateVersionProgress(int progress) {
+        }
+
+        default void updateVersionStart() {
+        }
+
+        default void updateVersionSuccess() {
+        }
+    }
+
+    public static class Presenter extends RequestContract.Presenter<View> {
+        private CustomPopupWindow mCustomPopupWindow;
+        private Disposable mDisposable;
+        private Disposable mFindDeviceDisposable;
+        private UserContract.Presenter mPresenter = new UserContract.Presenter();
+        File path;
+
+        static /* synthetic */ void lambda$findDevice$7(Throwable th) throws Exception {
+        }
+
+        static /* synthetic */ void lambda$onChat$22(Throwable th) throws Exception {
+        }
+
+        static /* synthetic */ void lambda$onChat$25(Throwable th) throws Exception {
+        }
+
+        static /* synthetic */ void lambda$speechToText$28(Throwable th) throws Exception {
+        }
+
+        static /* synthetic */ void lambda$speechToText$31(Throwable th) throws Exception {
+        }
+
+        public void getOta(String version) {
+            RemoteDataStore.getInstance().getOta(new OtaInfo(SharedPreferencesUtil.getInstance().getDeviceNum(), "", version)).subscribeOn(Schedulers.io()).retryWhen(new RetryWithDelay(2, 1)).compose(Transformer.schedulersTransformer()).subscribe(new ResponseObserver<BaseResponseEntity<OtaEntity>>(this) { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.1
+                @Override // com.lw.commonsdk.rx.ResponseObserver
+                public void successful(BaseResponseEntity<OtaEntity> entity) {
+                    ((View) Presenter.this.mView).renderOta(entity.getData());
+                }
+            });
+        }
+
+        public void getFissionOta(FissionOtaVersion fissionOtaVersion) {
+            RemoteDataStore.getInstance().getFissionOta(fissionOtaVersion).subscribeOn(Schedulers.io()).retryWhen(new RetryWithDelay(2, 1)).compose(Transformer.schedulersTransformer()).subscribe(new ResponseObserver<BaseResponseEntity<FissionOtaEntity>>(this) { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.2
+                @Override // com.lw.commonsdk.rx.ResponseObserver
+                public void successful(BaseResponseEntity<FissionOtaEntity> entity) {
+                    ((View) Presenter.this.mView).renderFissionOta(entity.getData());
+                }
+            });
+        }
+
+        public void upDateVersion(final Context context, String url, final int type, final boolean isUpdate, final long limitFileSize, final DialCustomEntity entity) {
+            LogUtils.d("clx", "----------url：" + url);
+            RemoteDataStore.getInstance().downloadFile(url, type).subscribeOn(Schedulers.io()).observeOn(Schedulers.io()).retryWhen(new RetryWithDelay(2, 1)).doOnNext(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda14
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7519x51b24a06(context, type, entity, (ResponseBody) obj);
+                }
+            }).doOnError(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda15
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) {
+                    LogUtils.d("doOnError:" + ((Throwable) obj).toString());
+                }
+            }).observeOn(AndroidSchedulers.mainThread()).subscribe(new Observer<ResponseBody>() { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.3
+                @Override // io.reactivex.Observer
+                public void onSubscribe(Disposable d2) {
+                    LogUtils.d("onSubscribe");
+                }
+
+                @Override // io.reactivex.Observer
+                public void onNext(ResponseBody responseBody) {
+                    LogUtils.d("onNext");
+                }
+
+                @Override // io.reactivex.Observer
+                public void onError(Throwable e2) {
+                    int i2;
+                    LogUtils.d("onError" + e2.toString());
+                    int i3 = type;
+                    if (i3 == 1) {
+                        i2 = R.string.public_sync_not_network_sync_fail;
+                    } else if (i3 == 2) {
+                        i2 = R.string.public_dfu_error_file_download;
+                    } else {
+                        i2 = R.string.public_download_sport_not_network;
+                    }
+                    if (e2 instanceof SSLHandshakeException) {
+                        i2 = R.string.public_phone_time_fail;
+                    }
+                    EventBus.getDefault().post(new ProgressEvent(type, 201, i2, 0));
+                }
+
+                @Override // io.reactivex.Observer
+                public void onComplete() {
+                    DialCustomEntity dialCustomEntity;
+                    DialCustomEntity dialCustomEntity2;
+                    LogUtils.d("下载成功 开始升级");
+                    if (isUpdate) {
+                        LogUtils.d("升级类型：" + type + "\n1.同步表盘 2.同步固件 3.同步运动 4.自定义表盘 5.UI 6.AGps 7.JSApp 8.手表日志 9.多媒体文件 10.手表铃声 11.杰里网络模块\n手表当前版本：" + SharedPreferencesUtil.getInstance().getDeviceVersion() + "\n准备升级的版本：" + SharedPreferencesUtil.getInstance().getNewVersion());
+                        if (Presenter.this.path == null) {
+                            LogUtils.d("dial file save error");
+                            EventBus.getDefault().post(new ProgressEvent(type, 201, R.string.public_sync_fail, 0));
+                            return;
+                        }
+                        long dialId = 1;
+                        if (limitFileSize > 0) {
+                            LogUtils.d("fileSize: " + (Presenter.this.path.length() * 2) + "    limitFileSize: " + limitFileSize);
+                            if (Presenter.this.path.length() * 2 < limitFileSize) {
+                                SdkManager sdkManager = SdkManager.getInstance();
+                                Context context2 = context;
+                                File file = Presenter.this.path;
+                                int i2 = type;
+                                if (i2 == 1 && (dialCustomEntity2 = entity) != null) {
+                                    dialId = dialCustomEntity2.getDialId();
+                                }
+                                sdkManager.startDfu(context2, file, i2, dialId);
+                                return;
+                            }
+                            LogUtils.d("The watch storage space is insufficient");
+                            EventBus.getDefault().post(new ProgressEvent(type, 201, R.string.public_insufficient_watch_storage_please_delete_some_watch_faces_and_try_again, Presenter.this.path.length()));
+                            return;
+                        }
+                        SdkManager sdkManager2 = SdkManager.getInstance();
+                        Context context3 = context;
+                        File file2 = Presenter.this.path;
+                        long dialId2 = 1;
+                        int i3 = type;
+                        if (i3 == 1 && (dialCustomEntity = entity) != null) {
+                            dialId2 = dialCustomEntity.getDialId();
+                        }
+                        sdkManager2.startDfu(context3, file2, i3, dialId2);
+                        return;
+                    }
+                    SdkManager.getInstance().startCreateDial(context, Presenter.this.path, entity);
+                }
+            });
+        }
+
+        /* JADX INFO: renamed from: lambda$upDateVersion$0$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7519x51b24a06(Context context, int i2, DialCustomEntity dialCustomEntity, ResponseBody responseBody) throws Exception {
+            this.path = saveFile(context, responseBody, i2, dialCustomEntity == null ? "" : dialCustomEntity.getFileName());
+        }
+
+        public void updateFissionDeviceUi(final Context context, String url, final int type, final String address, final String uiVersion) {
+            RemoteDataStore.getInstance().downloadFile(url, type).subscribeOn(Schedulers.io()).observeOn(Schedulers.io()).retryWhen(new RetryWithDelay(2, 1)).doOnNext(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda3
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7520x38577c7f(context, type, (ResponseBody) obj);
+                }
+            }).doOnError(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda4
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) {
+                    LogUtils.d("doOnError:" + ((Throwable) obj).toString());
+                }
+            }).observeOn(AndroidSchedulers.mainThread()).subscribe(new Observer<ResponseBody>() { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.4
+                @Override // io.reactivex.Observer
+                public void onSubscribe(Disposable d2) {
+                    LogUtils.d("onSubscribe");
+                }
+
+                @Override // io.reactivex.Observer
+                public void onNext(ResponseBody responseBody) {
+                    LogUtils.d("onNext");
+                }
+
+                @Override // io.reactivex.Observer
+                public void onError(Throwable e2) {
+                    int i2;
+                    LogUtils.d("onError" + e2.toString());
+                    int i3 = type;
+                    if (i3 == 1) {
+                        i2 = R.string.public_sync_not_network_sync_fail;
+                    } else if (i3 == 2) {
+                        i2 = R.string.public_dfu_error_file_download;
+                    } else {
+                        i2 = R.string.public_download_sport_not_network;
+                    }
+                    EventBus.getDefault().post(new ProgressEvent(type, 201, i2, 0));
+                }
+
+                @Override // io.reactivex.Observer
+                public void onComplete() {
+                    FissionSdk.getInstance().updateDeviceUi(Presenter.this.path.getAbsolutePath(), address, uiVersion);
+                    FissionSdk.getInstance().getDeviceUiVersion();
+                }
+            });
+        }
+
+        /* JADX INFO: renamed from: lambda$updateFissionDeviceUi$2$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7520x38577c7f(Context context, int i2, ResponseBody responseBody) throws Exception {
+            this.path = saveFile(context, responseBody, i2, "");
+        }
+
+        private File saveFile(Context context, ResponseBody body, int type, String fileName) throws Throwable {
+            File file;
+            InputStream inputStreamByteStream;
+            FileOutputStream fileOutputStream;
+            try {
+                if (SharedPreferencesUtil.getInstance().getSdkType() == 4) {
+                    file = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), System.currentTimeMillis() + "dial.zip");
+                } else if (SharedPreferencesUtil.getInstance().getSdkType() == 5 && type == 4) {
+                    file = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "dial_200x300.zip");
+                } else if (SharedPreferencesUtil.getInstance().getSdkType() == 11 || SharedPreferencesUtil.getInstance().getSdkType() == 12) {
+                    File externalFilesDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                    if (StringUtils.isEmpty(fileName)) {
+                        fileName = "ota.zip";
+                    }
+                    file = new File(externalFilesDir, fileName);
+                } else {
+                    String str = "dial.bin";
+                    if (SharedPreferencesUtil.getInstance().getSdkType() == 14) {
+                        if (type == 2) {
+                            str = "update.ufw";
+                        } else if (type == 13) {
+                            str = "update.image";
+                        }
+                        file = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), str);
+                    } else if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 1) {
+                        file = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "ota.bin");
+                    } else if (type == 1) {
+                        file = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "dial.bin");
+                    } else {
+                        file = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "update.fwpkg");
+                    }
+                }
+                try {
+                    byte[] bArr = new byte[4096];
+                    body.getContentLength();
+                    inputStreamByteStream = body.byteStream();
+                    try {
+                        fileOutputStream = new FileOutputStream(file);
+                        while (true) {
+                            try {
+                                int i2 = inputStreamByteStream.read(bArr);
+                                if (i2 == -1) {
+                                    break;
+                                }
+                                fileOutputStream.write(bArr, 0, i2);
+                            } catch (IOException unused) {
+                                if (inputStreamByteStream != null) {
+                                    inputStreamByteStream.close();
+                                }
+                                if (fileOutputStream != null) {
+                                    fileOutputStream.close();
+                                }
+                                return null;
+                            } catch (Throwable th) {
+                                th = th;
+                                if (inputStreamByteStream != null) {
+                                    inputStreamByteStream.close();
+                                }
+                                if (fileOutputStream != null) {
+                                    fileOutputStream.close();
+                                }
+                                throw th;
+                            }
+                        }
+                        fileOutputStream.flush();
+                        if (inputStreamByteStream != null) {
+                            inputStreamByteStream.close();
+                        }
+                        fileOutputStream.close();
+                        return file;
+                    } catch (IOException unused2) {
+                        fileOutputStream = null;
+                    } catch (Throwable th2) {
+                        th = th2;
+                        fileOutputStream = null;
+                    }
+                } catch (IOException unused3) {
+                    inputStreamByteStream = null;
+                    fileOutputStream = null;
+                } catch (Throwable th3) {
+                    th = th3;
+                    inputStreamByteStream = null;
+                    fileOutputStream = null;
+                }
+            } catch (IOException unused4) {
+            }
+        }
+
+        public void getBleDevice() {
+            RemoteDataStore.getInstance().getBleDevice(15).subscribeOn(Schedulers.io()).retryWhen(new RetryWithDelay(2, 1)).compose(Transformer.schedulersTransformer()).subscribe(new ResponseListObserver<BaseListResponseEntity<BleDeviceEntity>>(this) { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.5
+                @Override // com.lw.commonsdk.rx.ResponseListObserver
+                public void successful(BaseListResponseEntity<BleDeviceEntity> entities) {
+                    ((View) Presenter.this.mView).renderBleDevice(((BaseListResponseEntity.PageDataEntity) entities.getData()).getList());
+                }
+
+                @Override // com.lw.commonsdk.rx.ResponseListObserver, io.reactivex.Observer
+                public void onError(Throwable throwable) {
+                    ((View) Presenter.this.mView).requestFail();
+                }
+            });
+        }
+
+        public void startCreateDial(final Context context, final DialCustomEntity dialCustomEntity) {
+            dialCustomEntity.setStyleUri(LinWearUtil.getUriFromDrawableResId(context, R.mipmap.dial_style1));
+            DialDrawer.Shape shapeCreateFromLcd = DialDrawer.Shape.createFromLcd(Integer.parseInt(dialCustomEntity.getLcd()));
+            if (shapeCreateFromLcd != null && shapeCreateFromLcd.isShapeRectangle() && shapeCreateFromLcd.width() != shapeCreateFromLcd.height()) {
+                shapeCreateFromLcd.setCorners(48);
+            }
+            dialCustomEntity.setShape(shapeCreateFromLcd);
+            dialCustomEntity.setScaleType(DialDrawer.ScaleType.CENTER_CROP);
+            int timePosition = dialCustomEntity.getTimePosition();
+            if (timePosition == 0) {
+                dialCustomEntity.setPosition(DialDrawer.Position.TOP);
+            } else if (timePosition == 1) {
+                dialCustomEntity.setPosition(DialDrawer.Position.BOTTOM);
+            } else if (timePosition == 2) {
+                dialCustomEntity.setPosition(DialDrawer.Position.LEFT);
+            } else if (timePosition == 3) {
+                dialCustomEntity.setPosition(DialDrawer.Position.RIGHT);
+            }
+            int sdkType = SharedPreferencesUtil.getInstance().getSdkType();
+            RemoteDataStore.getInstance().getCustomDial(sdkType == 6 ? 4 : sdkType, dialCustomEntity.getLcd(), dialCustomEntity.getVersion()).subscribeOn(Schedulers.io()).retryWhen(new RetryWithDelay(2, 1)).compose(sdkType == 5 ? Transformer.transformer(this.mView, 2) : Transformer.schedulersTransformer()).subscribe(new ResponseObserver<BaseListResponseEntity<DialBinEntity>>(this) { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.6
+                @Override // com.lw.commonsdk.rx.ResponseObserver
+                public void successful(BaseListResponseEntity<DialBinEntity> entity) {
+                    int style = dialCustomEntity.getStyle();
+                    dialBinEntity = null;
+                    if (style == 0) {
+                        for (DialBinEntity dialBinEntity : ((BaseListResponseEntity.PageDataEntity) entity.getData()).getList()) {
+                            if (StringUtils.equals("White", dialBinEntity.getStyleName())) {
+                                dialBinEntity = dialBinEntity;
+                            }
+                        }
+                    } else if (style == 1) {
+                        for (DialBinEntity dialBinEntity2 : ((BaseListResponseEntity.PageDataEntity) entity.getData()).getList()) {
+                            if (StringUtils.equals("Black", dialBinEntity2.getStyleName())) {
+                                dialBinEntity = dialBinEntity2;
+                            }
+                        }
+                    } else if (style == 2) {
+                        for (DialBinEntity dialBinEntity3 : ((BaseListResponseEntity.PageDataEntity) entity.getData()).getList()) {
+                            if (StringUtils.equals("Yellow", dialBinEntity3.getStyleName())) {
+                                dialBinEntity = dialBinEntity3;
+                            }
+                        }
+                    } else if (style == 3) {
+                        for (DialBinEntity dialBinEntity4 : ((BaseListResponseEntity.PageDataEntity) entity.getData()).getList()) {
+                            if (StringUtils.equals("Green", dialBinEntity4.getStyleName())) {
+                                dialBinEntity = dialBinEntity4;
+                            }
+                        }
+                    } else if (style == 4) {
+                        for (DialBinEntity dialBinEntity5 : ((BaseListResponseEntity.PageDataEntity) entity.getData()).getList()) {
+                            if (StringUtils.equals("Gray", dialBinEntity5.getStyleName())) {
+                                dialBinEntity = dialBinEntity5;
+                            }
+                        }
+                    } else if (style == 5) {
+                        for (DialBinEntity dialBinEntity6 : ((BaseListResponseEntity.PageDataEntity) entity.getData()).getList()) {
+                        }
+                    }
+                    Presenter.this.upDateVersion(context, dialBinEntity6 != null ? dialBinEntity6.getBinUrl() : "", 4, false, 0L, dialCustomEntity);
+                }
+
+                @Override // com.lw.commonsdk.rx.ResponseObserver, io.reactivex.Observer
+                public void onError(Throwable e2) {
+                    EventBus.getDefault().post(new ProgressEvent(1, 201, R.string.public_sync_not_network_sync_fail, 0));
+                }
+            });
+        }
+
+        public void selectorAvatar(final FragmentActivity context, final RxPermissions rxPermissions, final int type) {
+            final SelectorPhotoDialog selectorPhotoDialog = new SelectorPhotoDialog(context, false);
+            selectorPhotoDialog.show();
+            selectorPhotoDialog.setCallback(new Callback() { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.7
+                @Override // com.lw.commonsdk.interfaces.Callback
+                public void onClickPicture() {
+                    Presenter.this.mPresenter.openCamera(rxPermissions, context);
+                    selectorPhotoDialog.dismiss();
+                }
+
+                @Override // com.lw.commonsdk.interfaces.Callback
+                public void onClickAlbum() {
+                    Presenter.this.mPresenter.openAlbum(rxPermissions, context, type);
+                    selectorPhotoDialog.dismiss();
+                }
+            });
+        }
+
+        public void findDevice(Activity activity) {
+            if (SharedPreferencesUtil.getInstance().getConnectState() == 1) {
+                SdkManager.getInstance().findDevice();
+                CustomPopupWindow customPopupWindowBuild = CustomPopupWindow.builder().contentView(CustomPopupWindow.inflateView(activity, R.layout.public_hint_popup)).customListener(new CustomPopupWindow.CustomPopupWindowListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda30
+                    @Override // com.lw.commonsdk.dialog.CustomPopupWindow.CustomPopupWindowListener
+                    public final void initPopupView(View view) {
+                        this.f$0.m7500xd3bc82e5(view);
+                    }
+                }).isHeightWrap(false).isWidthWrap(false).build();
+                this.mCustomPopupWindow = customPopupWindowBuild;
+                if (customPopupWindowBuild.isShowing()) {
+                    return;
+                }
+                this.mCustomPopupWindow.show();
+                this.mFindDeviceDisposable = Flowable.timer(3000L, TimeUnit.MILLISECONDS).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda31
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) throws Exception {
+                        this.f$0.m7501x60f73466((Long) obj);
+                    }
+                }, new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda32
+                    @Override // io.reactivex.functions.Consumer
+                    public final void accept(Object obj) throws Exception {
+                        DeviceContract.Presenter.lambda$findDevice$7((Throwable) obj);
+                    }
+                });
+                return;
+            }
+            ToastUtils.showLong(R.string.public_not_connect_device);
+        }
+
+        /* JADX INFO: renamed from: lambda$findDevice$5$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7500xd3bc82e5(android.view.View view) {
+            ((TextView) view.findViewById(R.id.tv_message)).setText(R.string.public_send_search_please_loading);
+            ((TextView) view.findViewById(R.id.tv_ok)).setOnClickListener(new android.view.View.OnClickListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda5
+                @Override // android.view.View.OnClickListener
+                public final void onClick(View view2) {
+                    this.f$0.m7499x4681d164(view2);
+                }
+            });
+        }
+
+        /* JADX INFO: renamed from: lambda$findDevice$4$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7499x4681d164(android.view.View view) {
+            this.mCustomPopupWindow.dismiss();
+        }
+
+        /* JADX INFO: renamed from: lambda$findDevice$6$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7501x60f73466(Long l) throws Exception {
+            CustomPopupWindow customPopupWindow = this.mCustomPopupWindow;
+            if (customPopupWindow != null && customPopupWindow.isShowing()) {
+                this.mCustomPopupWindow.dismiss();
+            }
+            this.mFindDeviceDisposable.dispose();
+        }
+
+        public void reset(final Activity activity) {
+            CustomPopupWindow customPopupWindowBuild = CustomPopupWindow.builder().contentView(CustomPopupWindow.inflateView(activity, R.layout.public_hint_popup)).customListener(new CustomPopupWindow.CustomPopupWindowListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda21
+                @Override // com.lw.commonsdk.dialog.CustomPopupWindow.CustomPopupWindowListener
+                public final void initPopupView(View view) {
+                    this.f$0.m7509xf73c2ab9(activity, view);
+                }
+            }).isHeightWrap(false).isWidthWrap(false).build();
+            this.mCustomPopupWindow = customPopupWindowBuild;
+            customPopupWindowBuild.show();
+        }
+
+        /* JADX INFO: renamed from: lambda$reset$10$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7509xf73c2ab9(final Activity activity, android.view.View view) {
+            ((TextView) view.findViewById(R.id.tv_message)).setText(R.string.public_please_sure_reset);
+            TextView textView = (TextView) view.findViewById(R.id.tv_cancel);
+            textView.setVisibility(0);
+            textView.setOnClickListener(new android.view.View.OnClickListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda28
+                @Override // android.view.View.OnClickListener
+                public final void onClick(View view2) {
+                    this.f$0.m7510x2a4c6eae(view2);
+                }
+            });
+            view.findViewById(R.id.vertical_line).setVisibility(0);
+            ((TextView) view.findViewById(R.id.tv_ok)).setOnClickListener(new android.view.View.OnClickListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda29
+                @Override // android.view.View.OnClickListener
+                public final void onClick(View view2) {
+                    this.f$0.m7511xb787202f(activity, view2);
+                }
+            });
+        }
+
+        /* JADX INFO: renamed from: lambda$reset$8$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7510x2a4c6eae(android.view.View view) {
+            this.mCustomPopupWindow.dismiss();
+        }
+
+        /* JADX INFO: renamed from: lambda$reset$9$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7511xb787202f(final Activity activity, android.view.View view) {
+            this.mCustomPopupWindow.dismiss();
+            SdkManager.getInstance().restoreFactory(new Callback() { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.8
+                @Override // com.lw.commonsdk.interfaces.Callback
+                public void onSuccess() {
+                    SharedPreferencesUtil.getInstance().setUnbind(true);
+                    SharedPreferencesUtil.getInstance().setConnectName("");
+                    SharedPreferencesUtil.getInstance().setBluetoothAddress("");
+                    LogUtils.d("恢复出厂设置 解绑：true");
+                    SdkManager.getInstance().disconnectDevice(true);
+                    SharedPreferencesUtil.getInstance().setSdkType(0);
+                    DbManager.getDaoSession().getDeviceEntityDao().deleteAll();
+                    DbManager.getDaoSession().getAlarmEntityDao().deleteAll();
+                    SharedPreferencesUtil.getInstance().setNotificationRemind(false);
+                    SharedPreferencesUtil.getInstance().setConnectState(2);
+                    EventBus.getDefault().post(new ConnectedStateEvent(2));
+                    activity.finish();
+                }
+
+                @Override // com.lw.commonsdk.interfaces.Callback
+                public void onFail(int type) {
+                    if (type == 1) {
+                        ToastUtils.showLong(R.string.public_restore_factory_fail);
+                    }
+                }
+            });
+        }
+
+        public void unbind(Activity activity) {
+            CustomPopupWindow customPopupWindowBuild = CustomPopupWindow.builder().contentView(CustomPopupWindow.inflateView(activity, R.layout.public_hint_popup)).customListener(new CustomPopupWindow.CustomPopupWindowListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda20
+                @Override // com.lw.commonsdk.dialog.CustomPopupWindow.CustomPopupWindowListener
+                public final void initPopupView(View view) {
+                    this.f$0.m7518x10c8f27b(view);
+                }
+            }).isHeightWrap(false).isWidthWrap(false).build();
+            this.mCustomPopupWindow = customPopupWindowBuild;
+            customPopupWindowBuild.show();
+        }
+
+        /* JADX INFO: renamed from: lambda$unbind$13$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7518x10c8f27b(android.view.View view) {
+            ((TextView) view.findViewById(R.id.tv_message)).setText(R.string.public_is_it_sure_to_decompose);
+            TextView textView = (TextView) view.findViewById(R.id.tv_cancel);
+            textView.setVisibility(0);
+            textView.setOnClickListener(new android.view.View.OnClickListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda22
+                @Override // android.view.View.OnClickListener
+                public final void onClick(View view2) {
+                    this.f$0.m7516xf6538f79(view2);
+                }
+            });
+            view.findViewById(R.id.vertical_line).setVisibility(0);
+            ((TextView) view.findViewById(R.id.tv_ok)).setOnClickListener(new android.view.View.OnClickListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda27
+                @Override // android.view.View.OnClickListener
+                public final void onClick(View view2) {
+                    this.f$0.m7517x838e40fa(view2);
+                }
+            });
+        }
+
+        /* JADX INFO: renamed from: lambda$unbind$11$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7516xf6538f79(android.view.View view) {
+            this.mCustomPopupWindow.dismiss();
+        }
+
+        /* JADX INFO: renamed from: lambda$unbind$12$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7517x838e40fa(android.view.View view) {
+            this.mCustomPopupWindow.dismiss();
+            SdkManager.getInstance().stopSearch();
+            SharedPreferencesUtil.getInstance().setLastDeviceNum(SharedPreferencesUtil.getInstance().getDeviceNum());
+            SharedPreferencesUtil.getInstance().setLastDeviceSdkType(SharedPreferencesUtil.getInstance().getSdkType());
+            SharedPreferencesUtil.getInstance().setLastBluetoothAddress(SharedPreferencesUtil.getInstance().getBluetoothAddress());
+            SharedPreferencesUtil.getInstance().setUnbind(true);
+            SharedPreferencesUtil.getInstance().setBindDevice(false);
+            LogUtils.d("用户主动解绑：true");
+            SdkManager.getInstance().disconnectDevice(true);
+            if (SharedPreferencesUtil.getInstance().getSdkType() == 14) {
+                try {
+                    new BluetoothContract.Presenter().removeBond(SharedPreferencesUtil.getInstance().getBluetoothAddress());
+                } catch (Exception unused) {
+                    LogUtils.d("迪沃-解除配对异常");
+                }
+            }
+            SharedPreferencesUtil.getInstance().setBluetoothAddress("");
+            SharedPreferencesUtil.getInstance().setCoolHotAddress("");
+            SharedPreferencesUtil.getInstance().setSdkType(0);
+            SharedPreferencesUtil.getInstance().setNotificationRemind(false);
+            SharedPreferencesUtil.getInstance().setConnectName("");
+            SharedPreferencesUtil.getInstance().setCallRemind(false);
+            SharedPreferencesUtil.getInstance().setUpdateVersionUrl("");
+            SharedPreferencesUtil.getInstance().setNotificationRemind(false);
+            SharedPreferencesUtil.getInstance().setSitting(false);
+            SharedPreferencesUtil.getInstance().setDrinkWaterRemind(false, "", 0L, 0L);
+            SharedPreferencesUtil.getInstance().setHandWashingRemind(false, 0L, 0L);
+            SharedPreferencesUtil.getInstance().setDndRemind(false);
+            SharedPreferencesUtil.getInstance().setHealthRemind(false);
+            SharedPreferencesUtil.getInstance().setWristLight(false);
+            SPUtils.getInstance().put(SpKey.SUPPORT_MOTION_SENSING_GAMES, false);
+            DbManager.getDaoSession().getQrCodeEntityDao().deleteAll();
+            SharedPreferencesUtil.getInstance().setConnectState(0);
+            EventBus.getDefault().post(new ConnectedStateEvent(0));
+            EventBus.getDefault().post(new RefreshEvent(13, true));
+            ((View) this.mView).onBack();
+        }
+
+        public void addRemindData() {
+            Calendar calendar;
+            String str;
+            int i2;
+            SharedPreferencesUtil sharedPreferencesUtil = SharedPreferencesUtil.getInstance();
+            int[] iArr = {R.mipmap.ic_remind_sitting, R.mipmap.ic_remind_water, R.mipmap.ic_remind_dnd, R.mipmap.ic_remind_wrist, R.mipmap.ic_remind_alarm};
+            char c2 = 4;
+            String[] strArr = {StringUtils.getString(R.string.public_sitting_remind), StringUtils.getString(R.string.public_water_remind), StringUtils.getString(R.string.public_dnd), StringUtils.getString(R.string.public_wrist), StringUtils.getString(R.string.public_alarm_remind)};
+            ArrayList arrayList = new ArrayList();
+            Calendar calendar2 = Calendar.getInstance();
+            Calendar calendar3 = Calendar.getInstance();
+            if (sharedPreferencesUtil.getSitStart() == 0) {
+                calendar = calendar3;
+                calendar2.set(calendar2.get(1), calendar2.get(2), calendar2.get(5), 9, 0);
+            } else {
+                calendar = calendar3;
+                calendar2.setTimeInMillis(sharedPreferencesUtil.getSitStart());
+            }
+            if (sharedPreferencesUtil.getSitEnd() == 0) {
+                calendar.set(calendar.get(1), calendar.get(2), calendar.get(5), 18, 0);
+            } else {
+                calendar.setTimeInMillis(sharedPreferencesUtil.getSitEnd());
+            }
+            arrayList.add(new PublicEntity(4, iArr[0], strArr[0], sharedPreferencesUtil.isSitting() ? DateUtil.format(calendar2.getTimeInMillis(), 6) + "-" + DateUtil.format(calendar.getTimeInMillis(), 6) : StringUtils.getString(R.string.public_not_open), 0, false, false, 0));
+            if (SdkManager.getInstance().isSupportConfig(33, new String[0])) {
+                if (SharedPreferencesUtil.getInstance().getDrinkWaterStart().longValue() == 0) {
+                    str = "-";
+                    i2 = 6;
+                    calendar2.set(calendar2.get(1), calendar2.get(2), calendar2.get(5), 8, 0);
+                } else {
+                    str = "-";
+                    i2 = 6;
+                    calendar2.setTimeInMillis(SharedPreferencesUtil.getInstance().getDrinkWaterStart().longValue());
+                }
+                if (SharedPreferencesUtil.getInstance().getDrinkWaterEnd().longValue() == 0) {
+                    calendar.set(calendar.get(1), calendar.get(2), calendar.get(5), 22, 0);
+                } else {
+                    calendar.setTimeInMillis(SharedPreferencesUtil.getInstance().getDrinkWaterEnd().longValue());
+                }
+                arrayList.add(new PublicEntity(5, iArr[1], strArr[1], sharedPreferencesUtil.isDrinkWaterRemind() ? DateUtil.format(calendar2.getTimeInMillis(), i2) + str + DateUtil.format(calendar.getTimeInMillis(), i2) : StringUtils.getString(R.string.public_not_open), 0, false, false, 0));
+            } else {
+                c2 = 4;
+                str = "-";
+                i2 = 6;
+            }
+            if (SdkManager.getInstance().isSupportConfig(7, new String[0])) {
+                if (SharedPreferencesUtil.getInstance().getDndStart() == 0) {
+                    calendar2.set(calendar2.get(1), calendar2.get(2), calendar2.get(5), 23, 0);
+                } else {
+                    calendar2.setTimeInMillis(SharedPreferencesUtil.getInstance().getDndStart());
+                }
+                if (SharedPreferencesUtil.getInstance().getDndEnd() == 0) {
+                    calendar.set(calendar.get(1), calendar.get(2), calendar.get(5), 7, 0);
+                } else {
+                    calendar.setTimeInMillis(SharedPreferencesUtil.getInstance().getDndEnd());
+                }
+                arrayList.add(new PublicEntity(6, iArr[2], strArr[2], sharedPreferencesUtil.isDndRemind() ? DateUtil.format(calendar2.getTimeInMillis(), i2) + str + DateUtil.format(calendar.getTimeInMillis(), i2) : StringUtils.getString(R.string.public_not_open), 0, false, false, 0));
+            }
+            if (SdkManager.getInstance().isSupportConfig(14, new String[0])) {
+                if (SharedPreferencesUtil.getInstance().getWristLightStart() == 0) {
+                    calendar2.set(calendar2.get(1), calendar2.get(2), calendar2.get(5), 0, 0);
+                } else {
+                    calendar2.setTimeInMillis(SharedPreferencesUtil.getInstance().getWristLightStart());
+                }
+                if (SharedPreferencesUtil.getInstance().getWristLightEnd() == 0) {
+                    calendar.set(calendar.get(1), calendar.get(2), calendar.get(5), 23, 59);
+                } else {
+                    calendar.setTimeInMillis(SharedPreferencesUtil.getInstance().getWristLightEnd());
+                }
+                arrayList.add(new PublicEntity(8, iArr[r8], strArr[3], sharedPreferencesUtil.isWristLight() ? DateUtil.format(calendar2.getTimeInMillis(), i2) + str + DateUtil.format(calendar.getTimeInMillis(), i2) : StringUtils.getString(R.string.public_not_open), 0, false, false, 0));
+            }
+            if (SdkManager.getInstance().isSupportConfig(i2, new String[0])) {
+                Iterator<AlarmEntity> it2 = DbManager.getDaoSession().getAlarmEntityDao().loadAll().iterator();
+                boolean z = false;
+                while (it2.hasNext()) {
+                    if (it2.next().getOpen()) {
+                        z = true;
+                    }
+                }
+                arrayList.add(new PublicEntity(17, iArr[c2], strArr[c2], StringUtils.getString(z ? R.string.public_already_open : R.string.public_not_open), 0, false, false, 0));
+            }
+            ((View) this.mView).renderRemindData(arrayList);
+        }
+
+        public void insertDeviceData(DeviceEntityDao deviceEntityDao) {
+            LogUtils.d("clx", "-----deviceEntityDao.count()-" + deviceEntityDao.count());
+            if (deviceEntityDao.count() < 14) {
+                for (int i2 = 1; i2 < 15; i2++) {
+                    DeviceEntity deviceEntity = new DeviceEntity();
+                    deviceEntity.setId(Long.valueOf(i2));
+                    deviceEntity.setNotes(0);
+                    deviceEntity.setNotesStr(null);
+                    deviceEntity.setIsSwitch(0);
+                    deviceEntity.setIsOpen(false);
+                    deviceEntity.setType(0);
+                    if (i2 == 1) {
+                        deviceEntity.setIsSwitch(1);
+                    } else if (i2 == 8) {
+                        deviceEntity.setType(1);
+                    }
+                    deviceEntityDao.saveInTx(deviceEntity);
+                }
+            }
+        }
+
+        public void getDialClassifyTotal() {
+            if (StringUtils.equals("0", SharedPreferencesUtil.getInstance().getDeviceNum()) || StringUtils.isEmpty(SharedPreferencesUtil.getInstance().getDeviceNum())) {
+                return;
+            }
+            JSONObject jSONObject = new JSONObject();
+            try {
+                jSONObject.put("adaptNum", SharedPreferencesUtil.getInstance().getDeviceNum());
+                jSONObject.put("enablePay", SdkManager.getInstance().isSupportConfig(35, new String[0]) ? 2 : 1);
+            } catch (JSONException e2) {
+                e2.printStackTrace();
+            }
+            RemoteDataStore.getInstance().getDialClassifyTotal(RequestBody.create(MediaType.parse("application/json"), jSONObject.toString())).subscribeOn(Schedulers.io()).retryWhen(new RetryWithDelay(2, 1, true)).compose(Transformer.transformer(this.mView, 500)).subscribe(new ResponseObserver<BaseListResponseEntity<DialClassifyEntity>>(this) { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.9
+                @Override // com.lw.commonsdk.rx.ResponseObserver
+                public void successful(BaseListResponseEntity<DialClassifyEntity> entity) {
+                    ((View) Presenter.this.mView).renderDialClassify(((BaseListResponseEntity.PageDataEntity) entity.getData()).getList());
+                }
+            });
+        }
+
+        public void notSetPermissions(final Activity activity, final String tips) {
+            CustomPopupWindow customPopupWindowBuild = CustomPopupWindow.builder().contentView(CustomPopupWindow.inflateView(activity, R.layout.public_hint_popup)).customListener(new CustomPopupWindow.CustomPopupWindowListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda2
+                @Override // com.lw.commonsdk.dialog.CustomPopupWindow.CustomPopupWindowListener
+                public final void initPopupView(View view) {
+                    this.f$0.m7504x3ea17259(tips, activity, view);
+                }
+            }).isHeightWrap(false).isWidthWrap(false).build();
+            this.mCustomPopupWindow = customPopupWindowBuild;
+            customPopupWindowBuild.show();
+        }
+
+        /* JADX INFO: renamed from: lambda$notSetPermissions$16$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7504x3ea17259(String str, final Activity activity, android.view.View view) {
+            ((TextView) view.findViewById(R.id.tv_message)).setText(str);
+            TextView textView = (TextView) view.findViewById(R.id.tv_cancel);
+            textView.setVisibility(0);
+            textView.setOnClickListener(new android.view.View.OnClickListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda8
+                @Override // android.view.View.OnClickListener
+                public final void onClick(View view2) {
+                    this.f$0.m7502x242c0f57(view2);
+                }
+            });
+            view.findViewById(R.id.vertical_line).setVisibility(0);
+            TextView textView2 = (TextView) view.findViewById(R.id.tv_ok);
+            textView2.setText(R.string.public_authorization);
+            textView2.setOnClickListener(new android.view.View.OnClickListener() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda9
+                @Override // android.view.View.OnClickListener
+                public final void onClick(View view2) {
+                    this.f$0.m7503xb166c0d8(activity, view2);
+                }
+            });
+        }
+
+        /* JADX INFO: renamed from: lambda$notSetPermissions$14$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7502x242c0f57(android.view.View view) {
+            this.mCustomPopupWindow.dismiss();
+        }
+
+        /* JADX INFO: renamed from: lambda$notSetPermissions$15$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7503xb166c0d8(Activity activity, android.view.View view) {
+            this.mCustomPopupWindow.dismiss();
+            PermissionUtilSetting.openAppDetailSetting(activity);
+        }
+
+        public void getDeviceList() {
+            ArrayList arrayList = new ArrayList();
+            arrayList.add(new DeviceModel(StringUtils.getString(R.string.public_scan_add), R.mipmap.ic_linear_scan));
+            arrayList.add(new DeviceModel(StringUtils.getString(R.string.public_search_device), R.mipmap.ic_linwear_search));
+            ((View) this.mView).renderDeviceList(arrayList);
+        }
+
+        public void getFrequentContacts(boolean isEmergencyContact) {
+            ContactsEntities contactsEntities = (ContactsEntities) CacheDoubleUtils.getInstance().getSerializable(isEmergencyContact ? "emergency_contact" : Constant.FREQUENT_CONTACT);
+            if (contactsEntities != null && contactsEntities.getContactsEntities().size() > 0) {
+                Iterator<ContactsEntity> it2 = contactsEntities.getContactsEntities().iterator();
+                while (it2.hasNext()) {
+                    it2.next().setType(2);
+                }
+                ((View) this.mView).complete();
+                ((View) this.mView).renderContactsList(contactsEntities.getContactsEntities());
+            } else {
+                ((View) this.mView).empty(StringUtils.getString(isEmergencyContact ? R.string.public_emergency_contact : R.string.public_frequent_contacts));
+            }
+            SdkManager.getInstance().setContactsList(contactsEntities != null ? contactsEntities.getContactsEntities() : new ArrayList<>(), isEmergencyContact);
+        }
+
+        public void getContactsList(final List<ContactsEntity> contactsEntities, final Context context) {
+            Observable.create(new ObservableOnSubscribe() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda18
+                @Override // io.reactivex.ObservableOnSubscribe
+                public final void subscribe(ObservableEmitter observableEmitter) throws Exception {
+                    DeviceContract.Presenter.lambda$getContactsList$17(observableEmitter);
+                }
+            }).map(new Function() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda19
+                @Override // io.reactivex.functions.Function
+                public final Object apply(Object obj) {
+                    return DeviceContract.Presenter.lambda$getContactsList$18(context, contactsEntities, (List) obj);
+                }
+            }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(new Observer<List<ContactsEntity>>() { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.10
+                @Override // io.reactivex.Observer
+                public void onError(Throwable e2) {
+                }
+
+                @Override // io.reactivex.Observer
+                public void onSubscribe(Disposable d2) {
+                    ((View) Presenter.this.mView).loading();
+                    Presenter.this.mDisposable = d2;
+                }
+
+                @Override // io.reactivex.Observer
+                public void onNext(List<ContactsEntity> number) {
+                    if (number.size() > 0) {
+                        ((View) Presenter.this.mView).complete();
+                        ((View) Presenter.this.mView).renderContactsList(number);
+                    }
+                }
+
+                @Override // io.reactivex.Observer
+                public void onComplete() {
+                    ((View) Presenter.this.mView).complete();
+                    Presenter.this.dispose();
+                }
+            });
+        }
+
+        static /* synthetic */ void lambda$getContactsList$17(ObservableEmitter observableEmitter) throws Exception {
+            observableEmitter.onNext(new ArrayList());
+            observableEmitter.onComplete();
+        }
+
+        static /* synthetic */ List lambda$getContactsList$18(Context context, List list, List list2) throws Exception {
+            Cursor cursorQuery = null;
+            try {
+                try {
+                    cursorQuery = context.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, null, null, null, null);
+                    if (cursorQuery != null) {
+                        int i2 = 0;
+                        while (cursorQuery.moveToNext()) {
+                            String string = cursorQuery.getString(cursorQuery.getColumnIndex("display_name"));
+                            String string2 = cursorQuery.getString(cursorQuery.getColumnIndex("data1"));
+                            ContactsEntity contactsEntity = new ContactsEntity(0, string, string2.replace("(", "").replace(")", ""), 1);
+                            Iterator it2 = list2.iterator();
+                            boolean z = false;
+                            while (it2.hasNext()) {
+                                ContactsEntity contactsEntity2 = (ContactsEntity) it2.next();
+                                if (StringUtils.equals(contactsEntity2.getName(), contactsEntity.getName()) && StringUtils.equals(contactsEntity2.getNumber().replace(CharSequenceUtil.SPACE, ""), contactsEntity.getNumber().replace(CharSequenceUtil.SPACE, ""))) {
+                                    z = true;
+                                }
+                            }
+                            if (!z && !StringUtils.isEmpty(string) && !StringUtils.isEmpty(string2)) {
+                                if (list != null) {
+                                    Iterator it3 = list.iterator();
+                                    while (it3.hasNext()) {
+                                        ContactsEntity contactsEntity3 = (ContactsEntity) it3.next();
+                                        if (StringUtils.equals(contactsEntity3.getName(), contactsEntity.getName()) && StringUtils.equals(contactsEntity3.getNumber().replace(CharSequenceUtil.SPACE, ""), contactsEntity.getNumber().replace(CharSequenceUtil.SPACE, ""))) {
+                                            contactsEntity.setChecked(contactsEntity3.isChecked());
+                                            if (contactsEntity3.isChecked()) {
+                                                i2++;
+                                            }
+                                        }
+                                    }
+                                }
+                                contactsEntity.setCheckedNum(i2);
+                                list2.add(contactsEntity);
+                            }
+                        }
+                    }
+                    if (cursorQuery != null) {
+                        return list2;
+                    }
+                } catch (Exception e2) {
+                    e2.printStackTrace();
+                    LogUtils.e(e2.toString());
+                }
+                return list2;
+            } finally {
+                if (cursorQuery != null) {
+                    cursorQuery.close();
+                }
+            }
+        }
+
+        public void dispose() {
+            Disposable disposable = this.mDisposable;
+            if (disposable != null) {
+                disposable.dispose();
+            }
+        }
+
+        public void queryContacts(final List<ContactsEntity> contactsEntities, final Context context, final String keywords) {
+            Observable.create(new ObservableOnSubscribe() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda16
+                @Override // io.reactivex.ObservableOnSubscribe
+                public final void subscribe(ObservableEmitter observableEmitter) throws Exception {
+                    DeviceContract.Presenter.lambda$queryContacts$19(observableEmitter);
+                }
+            }).map(new Function() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda17
+                @Override // io.reactivex.functions.Function
+                public final Object apply(Object obj) {
+                    return DeviceContract.Presenter.lambda$queryContacts$20(context, keywords, contactsEntities, (List) obj);
+                }
+            }).subscribeOn(Schedulers.io()).observeOn(AndroidSchedulers.mainThread()).subscribe(new Observer<List<ContactsEntity>>() { // from class: com.lw.commonsdk.contracts.DeviceContract.Presenter.11
+                @Override // io.reactivex.Observer
+                public void onError(Throwable e2) {
+                }
+
+                @Override // io.reactivex.Observer
+                public void onSubscribe(Disposable d2) {
+                    Presenter.this.mDisposable = d2;
+                }
+
+                @Override // io.reactivex.Observer
+                public void onNext(List<ContactsEntity> number) {
+                    ((View) Presenter.this.mView).complete();
+                    ((View) Presenter.this.mView).renderQueryContactsList(number);
+                }
+
+                @Override // io.reactivex.Observer
+                public void onComplete() {
+                    ((View) Presenter.this.mView).complete();
+                    Presenter.this.dispose();
+                }
+            });
+        }
+
+        static /* synthetic */ void lambda$queryContacts$19(ObservableEmitter observableEmitter) throws Exception {
+            observableEmitter.onNext(new ArrayList());
+            observableEmitter.onComplete();
+        }
+
+        static /* synthetic */ List lambda$queryContacts$20(Context context, String str, List list, List list2) throws Exception {
+            Cursor cursor = null;
+            try {
+                try {
+                    Cursor cursorQuery = context.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, null, "data1 LIKE '%" + str + "%' OR display_name LIKE '%" + str + "%'", null, null);
+                    if (cursorQuery != null) {
+                        int i2 = 0;
+                        while (cursorQuery.moveToNext()) {
+                            String string = cursorQuery.getString(cursorQuery.getColumnIndex("display_name"));
+                            String string2 = cursorQuery.getString(cursorQuery.getColumnIndex("data1"));
+                            ContactsEntity contactsEntity = new ContactsEntity(0, string, string2.replace("(", "").replace(")", ""), 1);
+                            Iterator it2 = list2.iterator();
+                            boolean z = false;
+                            while (it2.hasNext()) {
+                                ContactsEntity contactsEntity2 = (ContactsEntity) it2.next();
+                                if (StringUtils.equals(contactsEntity2.getName(), contactsEntity.getName()) && StringUtils.equals(contactsEntity2.getNumber().replace(CharSequenceUtil.SPACE, ""), contactsEntity.getNumber().replace(CharSequenceUtil.SPACE, ""))) {
+                                    z = true;
+                                }
+                            }
+                            if (!z && !StringUtils.isEmpty(string) && !StringUtils.isEmpty(string2)) {
+                                Iterator it3 = list.iterator();
+                                while (it3.hasNext()) {
+                                    ContactsEntity contactsEntity3 = (ContactsEntity) it3.next();
+                                    if (StringUtils.equals(contactsEntity3.getName(), contactsEntity.getName()) && StringUtils.equals(contactsEntity3.getNumber().replace(CharSequenceUtil.SPACE, ""), contactsEntity.getNumber().replace(CharSequenceUtil.SPACE, ""))) {
+                                        contactsEntity.setChecked(contactsEntity3.isChecked());
+                                    }
+                                    if (contactsEntity3.isChecked()) {
+                                        i2++;
+                                    }
+                                }
+                                contactsEntity.setCheckedNum(i2);
+                                list2.add(contactsEntity);
+                            }
+                        }
+                    } else {
+                        LogUtils.d("没有查询数据");
+                    }
+                    if (cursorQuery != null) {
+                        cursorQuery.close();
+                        return list2;
+                    }
+                } catch (Exception e2) {
+                    e2.printStackTrace();
+                    LogUtils.e(e2.toString());
+                    if (0 != 0) {
+                        cursor.close();
+                    }
+                }
+                return list2;
+            } catch (Throwable th) {
+                if (0 == 0) {
+                    throw th;
+                }
+                cursor.close();
+                throw th;
+            }
+        }
+
+        public void getChatRecord(int pageIndex, int pageSize) {
+            List<AiChatEntity> list = DbManager.getDaoSession().getAiChatEntityDao().queryBuilder().orderDesc(AiChatEntityDao.Properties.Id).offset(pageIndex * pageSize).limit(pageSize).list();
+            list.sort(Comparator.comparingLong(new ToLongFunction() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda13
+                @Override // java.util.function.ToLongFunction
+                public final long applyAsLong(Object obj) {
+                    return ((AiChatEntity) obj).getId().longValue();
+                }
+            }));
+            Iterator<AiChatEntity> it2 = list.iterator();
+            while (it2.hasNext()) {
+                it2.next().setEnd(true);
+            }
+            ((View) this.mView).renderChatRecord(list);
+        }
+
+        public void onChat(String question, String sendContentId, OpenAiContract.Presenter presenter, int aiModel, boolean isSupportNet) {
+            int deviceAuthChannel = SharedPreferencesUtil.getInstance().getDeviceAuthChannel();
+            if (deviceAuthChannel == 1) {
+                if (aiModel == 4) {
+                    BaiDuAiUtils.userType = 1;
+                    BaiDuAiUtils.onChat(question, "00");
+                    return;
+                } else {
+                    presenter.onChat(16, false, true, question, aiModel, isSupportNet);
+                    return;
+                }
+            }
+            if (deviceAuthChannel == 4 || deviceAuthChannel == 5 || deviceAuthChannel == 6) {
+                String strCurLanguageTag = LinWearUtil.curLanguageTag();
+                LogUtils.d("艾闪问题语言->： " + strCurLanguageTag);
+                AFlash.INSTANCE.getInstance().textChat(LinWearApplication.getInstance(), String.valueOf(System.currentTimeMillis()), SharedPreferencesUtil.getInstance().getBluetoothAddress(), SharedPreferencesUtil.getInstance().getUserId(), question, sendContentId, strCurLanguageTag, new Function5() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda10
+                    @Override // kotlin.jvm.functions.Function5
+                    public final Object invoke(Object obj, Object obj2, Object obj3, Object obj4, Object obj5) {
+                        return this.f$0.m7506x64128479((String) obj, (String) obj2, (String) obj3, (String) obj4, (SubscriptionInfo) obj5);
+                    }
+                }, new Function2() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda12
+                    @Override // kotlin.jvm.functions.Function2
+                    public final Object invoke(Object obj, Object obj2) {
+                        return this.f$0.m7508xbc298fc((String) obj, (ErrorCode) obj2);
+                    }
+                });
+            } else {
+                presenter.onChat(16, false, true, question, aiModel, isSupportNet);
+                LogUtils.d("未认证 或者不支持类型");
+            }
+        }
+
+        /* JADX INFO: renamed from: lambda$onChat$23$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ Unit m7506x64128479(String str, String str2, final String str3, final String str4, SubscriptionInfo subscriptionInfo) {
+            LogUtils.d("艾闪问题回答：\nsendTextContent：" + str2 + "\nanswerTextContent:" + str3);
+            this.mDisposable = Flowable.timer(100L, TimeUnit.MILLISECONDS).subscribeOn(Schedulers.newThread()).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda6
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7505x499d2177(str3, str4, (Long) obj);
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda7
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    DeviceContract.Presenter.lambda$onChat$22((Throwable) obj);
+                }
+            });
+            return null;
+        }
+
+        /* JADX INFO: renamed from: lambda$onChat$21$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7505x499d2177(String str, String str2, Long l) throws Exception {
+            ((View) this.mView).renderChatAnswer(str, str2);
+        }
+
+        /* JADX INFO: renamed from: lambda$onChat$26$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ Unit m7508xbc298fc(String str, final ErrorCode errorCode) {
+            LogUtils.d("艾闪请求失败，\nrequestId：" + str + "\nerrorCode:" + errorCode.getCode() + "\nerrorMsg：" + errorCode.getMessage());
+            this.mDisposable = Flowable.timer(100L, TimeUnit.MILLISECONDS).subscribeOn(Schedulers.newThread()).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda23
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7507xf14d35fa(errorCode, (Long) obj);
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda24
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    DeviceContract.Presenter.lambda$onChat$25((Throwable) obj);
+                }
+            });
+            return null;
+        }
+
+        /* JADX INFO: renamed from: lambda$onChat$24$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7507xf14d35fa(ErrorCode errorCode, Long l) throws Exception {
+            if (StringUtils.equals("504", errorCode.getCode())) {
+                ((View) this.mView).renderChatAnswer(StringUtils.getString(R.string.public_server_has_timed_out), "");
+            } else {
+                ((View) this.mView).renderChatAnswer(errorCode.getMessage(), "");
+            }
+        }
+
+        public void speechToText(byte[] file) {
+            String strCurLanguageTag = LinWearUtil.curLanguageTag();
+            LogUtils.d("艾闪语音转文字语言->： " + strCurLanguageTag);
+            AFlash.INSTANCE.getInstance().speechToText(LinWearApplication.getInstance(), String.valueOf(System.currentTimeMillis()), SharedPreferencesUtil.getInstance().getBluetoothAddress(), SharedPreferencesUtil.getInstance().getUserId(), file, "pcm", strCurLanguageTag, new Function2() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda33
+                @Override // kotlin.jvm.functions.Function2
+                public final Object invoke(Object obj, Object obj2) {
+                    return this.f$0.m7513xf27779ec((String) obj, (String) obj2);
+                }
+            }, new Function2() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda1
+                @Override // kotlin.jvm.functions.Function2
+                public final Object invoke(Object obj, Object obj2) {
+                    return this.f$0.m7515x2ff81e04((String) obj, (ErrorCode) obj2);
+                }
+            });
+        }
+
+        /* JADX INFO: renamed from: lambda$speechToText$29$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ Unit m7513xf27779ec(String str, final String str2) {
+            LogUtils.d("艾闪语音转文字：\ntext：" + str2);
+            this.mDisposable = Flowable.timer(100L, TimeUnit.MILLISECONDS).subscribeOn(Schedulers.newThread()).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda0
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7512xd80216ea(str2, (Long) obj);
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda11
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    DeviceContract.Presenter.lambda$speechToText$28((Throwable) obj);
+                }
+            });
+            return null;
+        }
+
+        /* JADX INFO: renamed from: lambda$speechToText$27$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7512xd80216ea(String str, Long l) throws Exception {
+            ((View) this.mView).renderSpeechToText(str);
+        }
+
+        /* JADX INFO: renamed from: lambda$speechToText$32$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ Unit m7515x2ff81e04(String str, final ErrorCode errorCode) {
+            LogUtils.d("语言识别：requestId：" + str + "\nerrorCode:" + errorCode.getCode() + "\nerrorMsg:" + errorCode.getMessage());
+            this.mDisposable = Flowable.timer(100L, TimeUnit.MILLISECONDS).subscribeOn(Schedulers.newThread()).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda25
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    this.f$0.m7514x1582bb02(errorCode, (Long) obj);
+                }
+            }, new Consumer() { // from class: com.lw.commonsdk.contracts.DeviceContract$Presenter$$ExternalSyntheticLambda26
+                @Override // io.reactivex.functions.Consumer
+                public final void accept(Object obj) throws Exception {
+                    DeviceContract.Presenter.lambda$speechToText$31((Throwable) obj);
+                }
+            });
+            return null;
+        }
+
+        /* JADX INFO: renamed from: lambda$speechToText$30$com-lw-commonsdk-contracts-DeviceContract$Presenter, reason: not valid java name */
+        /* synthetic */ void m7514x1582bb02(ErrorCode errorCode, Long l) throws Exception {
+            if (StringUtils.equals("504", errorCode.getCode())) {
+                ((View) this.mView).renderSpeechToTextFail(StringUtils.getString(R.string.public_server_has_timed_out));
+            } else {
+                ((View) this.mView).renderSpeechToTextFail(errorCode.getMessage());
+            }
+        }
+    }
+}
