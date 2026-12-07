@@ -1,0 +1,341 @@
+package com.realsil.sdk.dfu.model;
+
+import android.util.SparseIntArray;
+import cn.hutool.core.text.StrPool;
+import com.realsil.sdk.core.logger.ZLogger;
+import com.realsil.sdk.dfu.image.pack.SubFileInfo;
+import com.realsil.sdk.dfu.image.pack.a;
+import com.realsil.sdk.dfu.image.stream.BaseBinInputStream;
+import com.realsil.sdk.dfu.image.wrapper.BinImageWrapper;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/* JADX INFO: loaded from: classes6.dex */
+public final class BinInfo {
+    public String fileName;
+    public long fileSize;
+    public SparseIntArray forceCopyImages;
+    public int icType;
+    public boolean isPackFile;
+    public boolean lowVersionExist;
+    public a packManager;
+    public String path;
+    public int version;
+    public int fileType = 1;
+    public int status = 4096;
+    public boolean updateEnabled = true;
+    public int bankIndicator = 0;
+    public int updateBank = 15;
+    public List<SubFileInfo> subFileInfos = new ArrayList();
+    public List<BaseBinInputStream> subBinInputStreams = new ArrayList();
+    public List<SubFileInfo> subFileInfos1 = new ArrayList();
+    public List<SubFileInfo> supportedSubFiles = new ArrayList();
+    public List<SubFileInfo> activeSubFiles = new ArrayList();
+    public List<SubFileInfo> supportSubFileInfos = new ArrayList();
+    public List<BaseBinInputStream> supportBinInputStreams = new ArrayList();
+
+    public boolean checkIcType(int i2) {
+        int i3;
+        boolean z = i2 > 3 ? i2 == 4 || i2 == 8 || i2 == 6 ? (i3 = this.icType) == 4 || i3 == 8 || i3 == 6 : i2 == this.icType : this.icType <= 3;
+        if (!z) {
+            ZLogger.w(String.format("ic conflict: 0x%02X, 0x%02X", Integer.valueOf(i2), Integer.valueOf(this.icType)));
+            onError(4101);
+        }
+        return z;
+    }
+
+    @Deprecated
+    public int getAppImageVersion(int i2) {
+        return getAppImageWrapper(i2).getImageVersion();
+    }
+
+    public BinImageWrapper getAppImageWrapper(int i2) {
+        SubFileInfo subFileInfoByBitNumber;
+        BaseBinInputStream binInputStream;
+        BinImageWrapper.Builder builder = new BinImageWrapper.Builder();
+        if (this.isPackFile) {
+            int i3 = this.icType;
+            if (i3 <= 3) {
+                subFileInfoByBitNumber = (i2 == 0 || i2 == 15) ? getSubFileInfoByBitNumber(i2, 1) : getSubFileInfoByBitNumber(i2, 2);
+            } else {
+                subFileInfoByBitNumber = (i3 == 5 || i3 == 9 || i3 == 12) ? getSubFileInfoByBitNumber(i2, 5) : getSubFileInfoByBitNumber(i2, 5);
+            }
+            if (subFileInfoByBitNumber != null && (binInputStream = subFileInfoByBitNumber.getBinInputStream(this.icType, 0)) != null) {
+                builder.setOtaVersion(binInputStream.otaVersion);
+                builder.bitNumber(subFileInfoByBitNumber.wrapperBitNumber());
+                builder.icType(this.icType);
+                builder.binId(binInputStream.getBinId());
+                builder.imageVersion(subFileInfoByBitNumber.version, 1);
+                builder.imageFeature(binInputStream.getImageFeature());
+            }
+        } else {
+            BaseBinInputStream singleBinInputStream = getSingleBinInputStream();
+            if (singleBinInputStream != null) {
+                builder.setOtaVersion(singleBinInputStream.otaVersion);
+                builder.icType(this.icType);
+                builder.imageVersion(singleBinInputStream.getImageVersion());
+                builder.binId(singleBinInputStream.getBinId());
+                builder.imageFeature(singleBinInputStream.getImageFeature());
+                int i4 = this.icType;
+                if (i4 <= 3) {
+                    if (i2 == 0 || i2 == 15) {
+                        builder.bitNumber(1);
+                        builder.imageVersion(singleBinInputStream.getImageVersion(), 1);
+                    } else {
+                        builder.bitNumber(2);
+                        builder.imageVersion(singleBinInputStream.getImageVersion(), 1);
+                    }
+                } else if (i4 == 5 || i4 == 9 || i4 == 12) {
+                    builder.bitNumber(5);
+                    builder.imageVersion(singleBinInputStream.getImageVersion(), 1);
+                }
+            }
+        }
+        return builder.build();
+    }
+
+    public int getAppUiParameterVersion(int i2) {
+        if (this.isPackFile) {
+            SubFileInfo subFileInfoByBitNumber = getSubFileInfoByBitNumber(i2, 9);
+            if (subFileInfoByBitNumber != null) {
+                return subFileInfoByBitNumber.version;
+            }
+            return 0;
+        }
+        BaseBinInputStream singleBinInputStream = getSingleBinInputStream();
+        if (singleBinInputStream != null) {
+            return singleBinInputStream.getImageVersion();
+        }
+        return 0;
+    }
+
+    public BaseBinInputStream getBinInputStreamByBinId(int i2) {
+        List<BaseBinInputStream> list = this.subBinInputStreams;
+        if (list != null && list.size() > 0) {
+            for (BaseBinInputStream baseBinInputStream : this.subBinInputStreams) {
+                if (baseBinInputStream.getBinId() == i2) {
+                    return baseBinInputStream;
+                }
+            }
+        }
+        return null;
+    }
+
+    public BaseBinInputStream getBinInputStreamByImageId(int i2) {
+        List<BaseBinInputStream> list = this.subBinInputStreams;
+        if (list != null && list.size() > 0) {
+            for (BaseBinInputStream baseBinInputStream : this.subBinInputStreams) {
+                if (baseBinInputStream.getImageId() == i2) {
+                    return baseBinInputStream;
+                }
+            }
+        }
+        return null;
+    }
+
+    public BaseBinInputStream getOtaHeaderImage(int i2) {
+        if (!this.isPackFile) {
+            return getSingleBinInputStream();
+        }
+        int i3 = this.icType;
+        if (i3 <= 3) {
+            return null;
+        }
+        SubFileInfo subFileInfoByBitNumber = (i3 == 5 || i3 == 9 || i3 == 12) ? getSubFileInfoByBitNumber(i2, 2) : getSubFileInfoByBitNumber(i2, 2);
+        if (subFileInfoByBitNumber != null) {
+            return subFileInfoByBitNumber.getBinInputStream(this.icType, 0);
+        }
+        return null;
+    }
+
+    public int getOtaHeaderImageVersion(int i2) {
+        BaseBinInputStream otaHeaderImage = getOtaHeaderImage(i2);
+        if (otaHeaderImage == null) {
+            return 0;
+        }
+        int imageVersion = otaHeaderImage.getImageVersion();
+        try {
+            otaHeaderImage.close();
+        } catch (IOException e2) {
+            ZLogger.w(e2.toString());
+        }
+        return imageVersion;
+    }
+
+    @Deprecated
+    public int getPatchImageVersion(int i2) {
+        SubFileInfo subFileInfoByBitNumber;
+        if (!this.isPackFile) {
+            BaseBinInputStream singleBinInputStream = getSingleBinInputStream();
+            if (singleBinInputStream == null) {
+                return 0;
+            }
+            return singleBinInputStream.getImageVersion();
+        }
+        int i3 = this.icType;
+        if (i3 <= 3) {
+            subFileInfoByBitNumber = getSubFileInfoByBitNumber(i2, 0);
+        } else {
+            subFileInfoByBitNumber = (i3 == 5 || i3 == 9 || i3 == 12) ? getSubFileInfoByBitNumber(i2, 4) : getSubFileInfoByBitNumber(i2, 4);
+        }
+        if (subFileInfoByBitNumber != null) {
+            return subFileInfoByBitNumber.version;
+        }
+        return 0;
+    }
+
+    public BinImageWrapper getPatchImageWrapper(int i2) {
+        SubFileInfo subFileInfoByBitNumber;
+        BaseBinInputStream binInputStream;
+        BinImageWrapper.Builder builder = new BinImageWrapper.Builder();
+        if (this.isPackFile) {
+            int i3 = this.icType;
+            if (i3 <= 3) {
+                subFileInfoByBitNumber = getSubFileInfoByBitNumber(i2, 0);
+            } else {
+                subFileInfoByBitNumber = (i3 == 5 || i3 == 9 || i3 == 12) ? getSubFileInfoByBitNumber(i2, 4) : getSubFileInfoByBitNumber(i2, 4);
+            }
+            if (subFileInfoByBitNumber != null && (binInputStream = subFileInfoByBitNumber.getBinInputStream(this.icType, 0)) != null) {
+                builder.setOtaVersion(binInputStream.otaVersion);
+                builder.bitNumber(subFileInfoByBitNumber.wrapperBitNumber());
+                builder.icType(this.icType);
+                builder.binId(binInputStream.getBinId());
+                builder.imageVersion(subFileInfoByBitNumber.version, 1);
+                builder.imageFeature(binInputStream.getImageFeature());
+            }
+        } else {
+            BaseBinInputStream singleBinInputStream = getSingleBinInputStream();
+            if (singleBinInputStream != null) {
+                builder.setOtaVersion(singleBinInputStream.otaVersion);
+                builder.icType(this.icType);
+                builder.imageVersion(singleBinInputStream.getImageVersion());
+                builder.binId(singleBinInputStream.getBinId());
+                builder.imageFeature(singleBinInputStream.getImageFeature());
+                int i4 = this.icType;
+                if (i4 <= 3) {
+                    if (i2 == 0 || i2 == 15) {
+                        builder.bitNumber(1);
+                        builder.imageVersion(singleBinInputStream.getImageVersion(), 1);
+                    } else {
+                        builder.bitNumber(2);
+                        builder.imageVersion(singleBinInputStream.getImageVersion(), 1);
+                    }
+                } else if (i4 == 5 || i4 == 9 || i4 == 12) {
+                    builder.bitNumber(5);
+                    builder.imageVersion(singleBinInputStream.getImageVersion(), 1);
+                }
+            }
+        }
+        return builder.build();
+    }
+
+    public BaseBinInputStream getSingleBinInputStream() {
+        List<BaseBinInputStream> list = this.subBinInputStreams;
+        if (list == null || list.size() <= 0) {
+            return null;
+        }
+        return this.subBinInputStreams.get(0);
+    }
+
+    public SubFileInfo getSubFileInfoByBitNumber(int i2, int i3) {
+        List<SubFileInfo> list = this.subFileInfos;
+        if (list != null && list.size() > 0) {
+            if (i2 == 0 || i2 == 15) {
+                for (SubFileInfo subFileInfo : this.subFileInfos) {
+                    if (subFileInfo.bitNumber == i3) {
+                        return subFileInfo;
+                    }
+                }
+            } else {
+                for (SubFileInfo subFileInfo2 : this.subFileInfos1) {
+                    if (subFileInfo2.wrapperBitNumber() == i3) {
+                        return subFileInfo2;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    public List<SubFileInfo> getSubFileInfos(int i2) {
+        return i2 == 1 ? this.subFileInfos1 : this.subFileInfos;
+    }
+
+    public List<SubFileInfo> getSupportedFileInfos(int i2) {
+        ArrayList arrayList = new ArrayList();
+        List<SubFileInfo> list = this.supportSubFileInfos;
+        if (list != null && list.size() > 0) {
+            for (SubFileInfo subFileInfo : this.supportSubFileInfos) {
+                if (subFileInfo.getBankNumber() == i2) {
+                    arrayList.add(subFileInfo);
+                }
+            }
+        }
+        return arrayList;
+    }
+
+    public void onError(int i2) {
+        this.updateEnabled = false;
+        this.status = i2;
+    }
+
+    public String toString() {
+        StringBuilder sb = new StringBuilder("BinInfo{\n");
+        sb.append(String.format("path=%s\n", this.path));
+        Locale locale = Locale.US;
+        sb.append(String.format(locale, "fileName=%s, fileSize=%d\n", this.fileName, Long.valueOf(this.fileSize)));
+        sb.append(String.format(locale, "fileType=0x%02X, isPackFile=%b, bankIndicator=0x%02X, updateBank=0x%02X\n", Integer.valueOf(this.fileType), Boolean.valueOf(this.isPackFile), Integer.valueOf(this.bankIndicator), Integer.valueOf(this.updateBank)));
+        sb.append(String.format(locale, "icType=0x%02X, updateEnabled=%b, status=%d\n", Integer.valueOf(this.icType), Boolean.valueOf(this.updateEnabled), Integer.valueOf(this.status)));
+        if (this.isPackFile) {
+            List<SubFileInfo> list = this.subFileInfos;
+            sb.append(String.format(locale, "subFileInfos.size=%d\n", Integer.valueOf(list != null ? list.size() : 0)));
+            List<SubFileInfo> list2 = this.supportSubFileInfos;
+            sb.append(String.format(locale, "supportSubFileInfos.size=%d\n", Integer.valueOf(list2 != null ? list2.size() : 0)));
+        } else {
+            List<BaseBinInputStream> list3 = this.subBinInputStreams;
+            sb.append(String.format(locale, "subBinInputStreams.size=%d\n", Integer.valueOf(list3 != null ? list3.size() : 0)));
+            List<BaseBinInputStream> list4 = this.supportBinInputStreams;
+            sb.append(String.format(locale, "supportBinInputStreams.size=%d\n", Integer.valueOf(list4 != null ? list4.size() : 0)));
+            sb.append(String.format(locale, "version=%d\n", Integer.valueOf(this.version)));
+        }
+        sb.append(StrPool.DELIM_END);
+        return sb.toString();
+    }
+
+    public void validateVersionFlag(int i2, int i3) {
+        ZLogger.v(String.format(Locale.US, "nonConfigVersionFlag=%d, configVersionFlag=%d", Integer.valueOf(i2), Integer.valueOf(i3)));
+        if (i2 < 0) {
+            ZLogger.w("all code image version must >= active image version");
+            onError(4114);
+        } else {
+            if (i2 != 0 || i3 > 0) {
+                return;
+            }
+            ZLogger.d("there must be at least one data image version> active image version");
+            onError(4113);
+        }
+    }
+
+    public void validateVersionFlagVp(int i2, int i3, boolean z) {
+        ZLogger.v(String.format(Locale.US, "nonConfigVersionFlag=%d, configVersionFlag=%d", Integer.valueOf(i2), Integer.valueOf(i3)));
+        if (i2 < 0) {
+            ZLogger.w("all code image version must >= active image version");
+            onError(4114);
+            return;
+        }
+        if (i2 == 0) {
+            if (i3 < 0) {
+                ZLogger.d("there must be at least one data image version> active image version");
+                onError(4113);
+            } else {
+                if (i3 != 0 || z) {
+                    return;
+                }
+                ZLogger.d("there must be at least one data image version> active image version");
+                onError(4113);
+            }
+        }
+    }
+}
