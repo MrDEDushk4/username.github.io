@@ -1,0 +1,196 @@
+package com.realsil.sdk.dfu.model;
+
+import android.os.Parcel;
+import android.os.Parcelable;
+import com.realsil.sdk.core.utility.DataConverter;
+import com.realsil.sdk.dfu.k.a;
+import java.util.Arrays;
+import java.util.Locale;
+
+/* JADX INFO: loaded from: classes6.dex */
+public final class BinParameters implements Parcelable {
+    public static final Parcelable.Creator<BinParameters> CREATOR;
+    public static final byte[] FILTER_INDICATOR_ALL = new byte[16];
+    public static final int[] SORT_REFERENCE_ALL;
+    public static final int STORAGE_TYPE_ASSETS = 1;
+    public static final int STORAGE_TYPE_SDCARD = 0;
+
+    /* JADX INFO: renamed from: a, reason: collision with root package name */
+    public int f5977a;
+
+    /* JADX INFO: renamed from: b, reason: collision with root package name */
+    public String f5978b;
+
+    /* JADX INFO: renamed from: c, reason: collision with root package name */
+    public String f5979c;
+
+    /* JADX INFO: renamed from: d, reason: collision with root package name */
+    public boolean f5980d;
+
+    /* JADX INFO: renamed from: e, reason: collision with root package name */
+    public byte[] f5981e;
+
+    /* JADX INFO: renamed from: f, reason: collision with root package name */
+    public boolean f5982f;
+
+    /* JADX INFO: renamed from: g, reason: collision with root package name */
+    public int[] f5983g;
+
+    public static final class Builder {
+
+        /* JADX INFO: renamed from: b, reason: collision with root package name */
+        public String f5985b;
+
+        /* JADX INFO: renamed from: e, reason: collision with root package name */
+        public byte[] f5988e;
+
+        /* JADX INFO: renamed from: g, reason: collision with root package name */
+        public int[] f5990g;
+
+        /* JADX INFO: renamed from: a, reason: collision with root package name */
+        public int f5984a = 0;
+
+        /* JADX INFO: renamed from: c, reason: collision with root package name */
+        public String f5986c = a.FILE_SUFFIX;
+
+        /* JADX INFO: renamed from: d, reason: collision with root package name */
+        public boolean f5987d = false;
+
+        /* JADX INFO: renamed from: f, reason: collision with root package name */
+        public boolean f5989f = false;
+
+        public BinParameters build() {
+            return new BinParameters(this.f5984a, this.f5985b, this.f5986c, this.f5987d, this.f5988e, this.f5989f, this.f5990g);
+        }
+
+        public Builder filePath(String str) {
+            this.f5985b = str;
+            return this;
+        }
+
+        public Builder filter(boolean z, byte[] bArr) {
+            this.f5987d = z;
+            this.f5988e = bArr;
+            return this;
+        }
+
+        public Builder sort(boolean z, int[] iArr) {
+            this.f5989f = z;
+            this.f5990g = iArr;
+            return this;
+        }
+
+        public Builder storageType(int i2) {
+            this.f5984a = i2;
+            return this;
+        }
+
+        public Builder suffix(String str) {
+            this.f5986c = str;
+            return this;
+        }
+    }
+
+    static {
+        for (int i2 = 0; i2 < 16; i2++) {
+            FILTER_INDICATOR_ALL[i2] = -1;
+        }
+        SORT_REFERENCE_ALL = new int[128];
+        for (int i3 = 0; i3 < 128; i3++) {
+            SORT_REFERENCE_ALL[i3] = (byte) (i3 & 255);
+        }
+        CREATOR = new Parcelable.Creator<BinParameters>() { // from class: com.realsil.sdk.dfu.model.BinParameters.1
+            /* JADX WARN: Can't rename method to resolve collision */
+            @Override // android.os.Parcelable.Creator
+            public BinParameters createFromParcel(Parcel parcel) {
+                return new BinParameters(parcel);
+            }
+
+            /* JADX WARN: Can't rename method to resolve collision */
+            @Override // android.os.Parcelable.Creator
+            public BinParameters[] newArray(int i4) {
+                return new BinParameters[i4];
+            }
+        };
+    }
+
+    public BinParameters(int i2, String str, String str2, boolean z, byte[] bArr, boolean z2, int[] iArr) {
+        this.f5977a = i2;
+        this.f5978b = str;
+        this.f5979c = str2;
+        this.f5980d = z;
+        this.f5981e = bArr;
+        this.f5982f = z2;
+        this.f5983g = iArr;
+    }
+
+    @Override // android.os.Parcelable
+    public int describeContents() {
+        return 0;
+    }
+
+    public String getFilePath() {
+        return this.f5978b;
+    }
+
+    public byte[] getFilterIndicator() {
+        return this.f5981e;
+    }
+
+    public int[] getSortReference() {
+        return this.f5983g;
+    }
+
+    public int getStorageType() {
+        return this.f5977a;
+    }
+
+    public String getSuffix() {
+        return this.f5979c;
+    }
+
+    public boolean isFilterEnabled() {
+        return this.f5980d;
+    }
+
+    public boolean isSortEnabled() {
+        return this.f5982f;
+    }
+
+    public void setFilePath(String str) {
+        this.f5978b = str;
+    }
+
+    public void setSuffix(String str) {
+        this.f5979c = str;
+    }
+
+    public String toString() {
+        return "BinParameters {" + String.format(Locale.US, "\n\tstorageType=%d,path=%s,suffix=%s\n", Integer.valueOf(this.f5977a), this.f5978b, this.f5979c) + String.format("\n\tfilterEnabled=%b,filterIndicator=%s", Boolean.valueOf(this.f5980d), DataConverter.bytes2Hex(this.f5981e)) + String.format("\n\tsortEnabled=%b,sortReference=%s", Boolean.valueOf(this.f5982f), Arrays.toString(this.f5983g)) + "\n}";
+    }
+
+    @Override // android.os.Parcelable
+    public void writeToParcel(Parcel parcel, int i2) {
+        parcel.writeInt(this.f5977a);
+        parcel.writeString(this.f5978b);
+        parcel.writeString(this.f5979c);
+        parcel.writeByte(this.f5980d ? (byte) 1 : (byte) 0);
+        parcel.writeByteArray(this.f5981e);
+        parcel.writeByte(this.f5982f ? (byte) 1 : (byte) 0);
+        parcel.writeIntArray(this.f5983g);
+    }
+
+    public BinParameters(Parcel parcel) {
+        this.f5977a = 0;
+        this.f5979c = a.FILE_SUFFIX;
+        this.f5980d = false;
+        this.f5982f = false;
+        this.f5977a = parcel.readInt();
+        this.f5978b = parcel.readString();
+        this.f5979c = parcel.readString();
+        this.f5980d = parcel.readByte() != 0;
+        this.f5981e = parcel.createByteArray();
+        this.f5982f = parcel.readByte() != 0;
+        this.f5983g = parcel.createIntArray();
+    }
+}
