@@ -1,0 +1,50 @@
+CHIP_CHANNEL_TYPE:
+com.fission.wear.sdk.v2.constant.SpKey		public static final String CHIP_CHANNEL_TYPE = "chipChannelType";
+com.lw.module_device.activity.kt.CustomAiDialActivity.syncDial():void		if (SharedPreferencesUtil.getInstance().getSdkType() == 2 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && !FissionSdk.getInstance().isSppConnect()) {
+com.lw.module_device.activity.kt.CustomDialActivity.onCustomBgPath(java.lang.Object, int):void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 || SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 2) {
+com.lw.module_device.activity.kt.CustomDialActivity.syncDial():void		if (SdkManager.getInstance().isSupportConfig(28, new String[0]) && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 0) {
+com.fission.wear.sdk.v2.parse.PbDataParseManage.parseResultData(com.fission.wear.sdk.v2.parse.FrameDataManage$LwFrame, com.fission.wear.sdk.v2.callback.BaseCmdResultListener):void		SPUtils.getInstance().put(SpKey.CHIP_CHANNEL_TYPE, 0);
+com.fission.wear.sdk.v2.utils.FissionDialUtil.getDiaInfoBinData(android.content.Context, com.fission.wear.sdk.v2.utils.FissionDialUtil$DialModel):byte[]		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 2) {
+com.fission.wear.sdk.v2.FissionSdkBleManage.d.fssSuccess(com.fission.wear.sdk.v2.bean.FssStatus):void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 0 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 2) {
+com.fission.wear.sdk.v2.FissionSdkBleManage.d.a.action(long):void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 0) {
+com.fission.wear.sdk.v2.FissionSdkBleManage.u.checkOTA(java.lang.String):void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 0 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 2) {
+com.fission.wear.sdk.v2.parse.BigDataParseManage.parseHardwareInfo(byte[]):com.szfission.wear.sdk.bean.HardWareInfo		SPUtils.getInstance().put(SpKey.CHIP_CHANNEL_TYPE, numberHighEnd4);
+com.lw.commonsdk.sdk.SdkManager.isSupportConfig(int, java.lang.String[]):boolean		return this.type == 2 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && !FissionSdkBleManage.getInstance().isSppConnect();
+com.lw.commonsdk.sdk.FissionSdk.readyStartDfu(java.io.File, int, long):void		LogUtils.d("是否支持03F4：" + SPUtils.getInstance().getBoolean(SpKey.SUPPORT_ONLINE_DIAL_03F4) + "\n芯片类型：" + SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) + "\n0.瑞昱 1.海思 2.瑞昱8773");
+com.lw.commonsdk.sdk.FissionSdk.startCreateDial(com.lw.commonsdk.entities.DialCustomEntity):void		LogUtils.d("芯片类型：" + SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE));
+com.lw.commonsdk.sdk.FissionSdk.updateAGps(java.util.List<java.io.File>):void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1) {
+com.lw.commonsdk.sdk.FissionSdk.4.onConnectionStateChanged(android.bluetooth.BluetoothDevice, int):void		LogUtils.d("0.未连接，1.连接中，2.配对中，3.已配对 4.连接成功，5.连接已释放 \nSpp连接状态：" + i2 + "\n芯片类型：" + SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE));
+com.lw.commonsdk.sdk.FissionSdk.AtCmdResultListener.fssSuccess(com.fission.wear.sdk.v2.bean.FssStatus):void		LogUtils.d("需要更新星历数据 \n1、无需Gps 2、洛达 3、海思 \n类型为：" + configCount + "\n当前是否有文件传输：" + HiSiliconFileTransferUtils.getInstance().isTransmitting() + "\n当前App是否在同步数据：" + FissionSdk.this.isSynchronizing + "\n当前Spp连接状态：" + FissionSdkBleManage.getInstance().isSppConnect() + "\n0.瑞昱8763 1.海思 2.瑞昱8773 \n当前芯片类型：" + SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE));
+com.lw.commonsdk.sdk.FissionSdk.BigDataCmdResultListener.getHardwareInfo(com.szfission.wear.sdk.bean.HardWareInfo):void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 2) {
+com.lw.commonsdk.sdk.FissionSdk.JsiDatacmdResultlistener.receiveJsiCmdByChat(java.lang.String, int, int):void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1) {
+com.lw.commonsdk.contracts.DeviceContract.Presenter.saveFile(android.content.Context, okhttp3.ResponseBody, int, java.lang.String):java.io.File		} else if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 1) {
+com.lw.commonsdk.contracts.kt.CustomDialContract.Presenter.syncDial(android.content.Context):void		} else if (SdkManager.getInstance().isSupportConfig(28, new String[0]) && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 0) {
+com.lw.module_device.contract.AppStoreOhContract.Presenter.installApp(com.lw.commonsdk.models.kt.oh.InstallAppParam, com.lw.commonsdk.weight.webview.CompletionHandler<java.lang.String>):void		if (SharedPreferencesUtil.getInstance().getSdkType() == 2 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && !FissionSdk.getInstance().isSppConnect()) {
+com.lw.module_user.activity.UserFeedbackActivity.initialize(android.os.Bundle):void		((UserActivityFeedbackBinding) this.mBinding).checkWatchLog.setVisibility((SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && SharedPreferencesUtil.getInstance().getConnectState() != 0 && ((i3 = this.mQuestionType) == 8 || i3 == 1) && SdkManager.getInstance().isSupportConfig(46, new String[0])) ? 0 : 8);
+com.lw.module_user.activity.UserFeedbackActivity.lambda$initialize$6$com-lw-module_user-activity-UserFeedbackActivity(androidx.activity.result.ActivityResult):void		((UserActivityFeedbackBinding) this.mBinding).checkWatchLog.setVisibility((SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && SharedPreferencesUtil.getInstance().getConnectState() != 0 && ((i3 = this.mQuestionType) == 8 || i3 == 1) && SdkManager.getInstance().isSupportConfig(46, new String[0])) ? 0 : 8);
+com.fission.wear.sdk.v2.service.BleComService.D():void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 1) {
+com.fission.wear.sdk.v2.service.BleComService.F():void		SPUtils.getInstance().put(SpKey.CHIP_CHANNEL_TYPE, 0);
+com.fission.wear.sdk.v2.service.BleComService.e():void		if ((this.t0 < 10 || SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1) && !p()) {
+com.fission.wear.sdk.v2.service.BleComService.z():void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1) {
+com.fission.wear.sdk.v2.service.BleComService.g.onRead(android.bluetooth.BluetoothDevice, byte[]):void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 1) {
+com.fission.wear.sdk.v2.service.BleComService.h.onFail(java.lang.String, java.lang.Throwable):void		if (BleComService.this.t0 < 10 || SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1) {
+com.fission.wear.sdk.v2.service.BleComService.h.a.run():void		if (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) != 1 || (bleConnectListener = (bleComService = BleComService.this).f1707j) == null) {
+com.fission.wear.sdk.v2.service.BleComService.q.onParseResultData(com.fission.wear.sdk.v2.parse.FrameDataManage$LwFrame):void		SPUtils.getInstance().put(SpKey.CHIP_CHANNEL_TYPE, 0);
+com.lw.module_device.activity.DeviceUpgradeActivity.startUpgrade(long):void		if (SharedPreferencesUtil.getInstance().getSdkType() == 2 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && !FissionSdk.getInstance().isSppConnect()) {
+com.lw.module_device.activity.DialSyncActivity.lambda$initialize$2$com-lw-module_device-activity-DialSyncActivity(android.view.View):void		if (SharedPreferencesUtil.getInstance().getSdkType() == 2 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && !FissionSdk.getInstance().isSppConnect()) {
+com.lw.module_device.activity.kt.MultimediaFileActivity.handleFileUri(android.net.Uri):void		if (SharedPreferencesUtil.getInstance().getSdkType() == 2 && SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1 && !FissionSdk.getInstance().isSppConnect()) {
+
+IS_IC_TYPE_8763E:
+com.fission.wear.sdk.v2.FissionSdkBleManage.b():void		if (SPUtils.getInstance().getBoolean(SpKey.IS_IC_TYPE_8763E)) {
+com.fission.wear.sdk.v2.constant.SpKey		public static final String IS_IC_TYPE_8763E = "isIcType8763e";
+com.fission.wear.sdk.v2.parse.BigDataParseManage.parseFirmwareProtocols(byte[], int, java.lang.String):void		SPUtils.getInstance().put(SpKey.IS_IC_TYPE_8763E, isBitOne(i4, 6));
+com.fission.wear.sdk.v2.parse.BigDataParseManage.resetAllToDefault():void		SPUtils.getInstance().put(SpKey.IS_IC_TYPE_8763E, false);
+com.lw.commonsdk.sdk.FissionSdk.readyStartDfu(java.io.File, int, long):void		LogUtils.d("mSyncType:" + (this.mSyncType == 2 ? 0 : 1) + "\n文件名称：" + path.getName() + "\n是否支持8763:" + SPUtils.getInstance().getBoolean(SpKey.IS_IC_TYPE_8763E) + "\n芯片是否为海思：" + (SPUtils.getInstance().getInt(SpKey.CHIP_CHANNEL_TYPE) == 1));
+com.fission.wear.sdk.v2.service.BleComService.F():void		SPUtils.getInstance().put(SpKey.IS_IC_TYPE_8763E, false);
+com.fission.wear.sdk.v2.service.BleComService.e():void		SPUtils.getInstance().put(SpKey.IS_IC_TYPE_8763E, true);
+
+putInt(SpKey.CHIP_CHANNEL_TYPE:
+-
+
+putBoolean(SpKey.IS_IC_TYPE_8763E:
+-
