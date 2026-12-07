@@ -1,0 +1,385 @@
+package com.fission.wear.sdk.v2.callback;
+
+import com.fission.wear.sdk.v2.bean.AuthorizationCode;
+import com.fission.wear.sdk.v2.bean.BloodComponentModel;
+import com.fission.wear.sdk.v2.bean.BloodComponentPara;
+import com.fission.wear.sdk.v2.bean.BloodPressurePara;
+import com.fission.wear.sdk.v2.bean.BloodSugarComponentModel;
+import com.fission.wear.sdk.v2.bean.BloodSugarComponentPara;
+import com.fission.wear.sdk.v2.bean.DiskSpaceInfo;
+import com.fission.wear.sdk.v2.bean.DownloadFileInfo;
+import com.fission.wear.sdk.v2.bean.HbModelPara;
+import com.fission.wear.sdk.v2.bean.HbModelShockRecord;
+import com.fission.wear.sdk.v2.bean.HrpsDetailRecord;
+import com.fission.wear.sdk.v2.bean.HsDialInfo;
+import com.fission.wear.sdk.v2.bean.HsJsFileInfo;
+import com.fission.wear.sdk.v2.bean.HsMultimediaFileInfo;
+import com.fission.wear.sdk.v2.bean.MeetingFileInfo;
+import com.fission.wear.sdk.v2.bean.NfcCardInfo;
+import com.fission.wear.sdk.v2.bean.NotesReminders;
+import com.fission.wear.sdk.v2.bean.OfflineVoiceInfo;
+import com.fission.wear.sdk.v2.bean.QuickReply;
+import com.fission.wear.sdk.v2.bean.RingtoneSetting;
+import com.fission.wear.sdk.v2.bean.SnAndCmeiInfo;
+import com.fission.wear.sdk.v2.bean.SportListInfo;
+import com.fission.wear.sdk.v2.bean.SystemFunctionSwitch;
+import com.szfission.wear.sdk.bean.AirPressureRecord;
+import com.szfission.wear.sdk.bean.BloodPressureRecord;
+import com.szfission.wear.sdk.bean.DaysReport;
+import com.szfission.wear.sdk.bean.ExerGpsDetail;
+import com.szfission.wear.sdk.bean.ExerciseDetail;
+import com.szfission.wear.sdk.bean.ExerciseList;
+import com.szfission.wear.sdk.bean.ExerciseReport;
+import com.szfission.wear.sdk.bean.FissionAlarm;
+import com.szfission.wear.sdk.bean.HandMeasureInfoBean;
+import com.szfission.wear.sdk.bean.HardWareInfo;
+import com.szfission.wear.sdk.bean.HeartRateRecord;
+import com.szfission.wear.sdk.bean.HoursReport;
+import com.szfission.wear.sdk.bean.HrDetectPara;
+import com.szfission.wear.sdk.bean.HrWarnPara;
+import com.szfission.wear.sdk.bean.MeasureInfo;
+import com.szfission.wear.sdk.bean.MentalStressRecord;
+import com.szfission.wear.sdk.bean.SedentaryBean;
+import com.szfission.wear.sdk.bean.SleepRecord;
+import com.szfission.wear.sdk.bean.SleepReport;
+import com.szfission.wear.sdk.bean.Spo2Record;
+import com.szfission.wear.sdk.bean.StepsRecord;
+import com.szfission.wear.sdk.bean.UserInfo;
+import com.szfission.wear.sdk.bean.param.CommunicatGps;
+import com.szfission.wear.sdk.bean.param.DkWaterRemind;
+import com.szfission.wear.sdk.bean.param.DndRemind;
+import com.szfission.wear.sdk.bean.param.FemalePhysiology;
+import com.szfission.wear.sdk.bean.param.HrRateLevel;
+import com.szfission.wear.sdk.bean.param.LiftWristPara;
+import com.szfission.wear.sdk.bean.param.SportsTargetPara;
+import java.util.List;
+
+/* JADX INFO: loaded from: classes3.dex */
+public abstract class FissionBigDataCmdResultListener implements BaseCmdResultListener {
+    public void activateSpecifiedCard() {
+    }
+
+    public void createBlankCard() {
+    }
+
+    public void createNfcDuplicateCard() {
+    }
+
+    public void deleteAllCard() {
+    }
+
+    public void deleteFileInfoList() {
+    }
+
+    public void deleteSpecifiedCard() {
+    }
+
+    public void disableCurrentCard() {
+    }
+
+    public void downloadFileByOffset(DownloadFileInfo downloadFileInfo) {
+    }
+
+    public void getActivateNfcCardInfo(NfcCardInfo nfcCardInfo) {
+    }
+
+    public void getAirPressureRecord(List<AirPressureRecord> list) {
+    }
+
+    public void getAlarm(List<FissionAlarm> list) {
+    }
+
+    public void getAllNfcCardInfo(List<NfcCardInfo> list) {
+    }
+
+    public void getAuthorizationCode(List<AuthorizationCode> list) {
+    }
+
+    public void getBloodComponentRecord(List<BloodComponentModel> list) {
+    }
+
+    public void getBloodPressureRecord(List<BloodPressureRecord> list) {
+    }
+
+    public void getBloodSugarRecord(List<BloodSugarComponentModel> list) {
+    }
+
+    public void getBuriedData(String str) {
+    }
+
+    public void getCurSleepRecord(SleepRecord sleepRecord) {
+    }
+
+    public void getCurSleepReport(SleepRecord sleepRecord) {
+    }
+
+    public void getDaysReport(List<DaysReport> list) {
+    }
+
+    public void getDiskSpaceInfo(DiskSpaceInfo diskSpaceInfo) {
+    }
+
+    public void getDndPara(DndRemind dndRemind) {
+    }
+
+    public void getDrinkWaterPara(DkWaterRemind dkWaterRemind) {
+    }
+
+    public void getExerciseDetail(List<ExerciseDetail> list) {
+    }
+
+    public void getExerciseList(List<ExerciseList> list) {
+    }
+
+    public void getExerciseReport(List<ExerciseReport> list) {
+    }
+
+    public void getExprGpsDetail(List<ExerGpsDetail> list) {
+    }
+
+    public void getFemalePhysiology(FemalePhysiology femalePhysiology) {
+    }
+
+    public void getFlashData(String str) {
+    }
+
+    public void getHandMeasureInfo(List<HandMeasureInfoBean> list) {
+    }
+
+    public void getHardwareInfo(HardWareInfo hardWareInfo) {
+    }
+
+    public void getHbModelPara(HbModelPara hbModelPara) {
+    }
+
+    public void getHbModelShockRecords(List<HbModelShockRecord> list) {
+    }
+
+    public void getHeartRateRecord(List<HeartRateRecord> list) {
+    }
+
+    public void getHoursReport(List<HoursReport> list) {
+    }
+
+    public void getHrDetectPara(HrDetectPara hrDetectPara) {
+    }
+
+    public void getHrRateLevelPara(HrRateLevel hrRateLevel) {
+    }
+
+    public void getHrWarnPara(HrWarnPara hrWarnPara) {
+    }
+
+    public void getHrpsDetailRecord(List<HrpsDetailRecord> list) {
+    }
+
+    public void getHsDialFileList(List<HsDialInfo> list) {
+    }
+
+    public void getHsEbookFileList(List<HsMultimediaFileInfo> list) {
+    }
+
+    public void getHsJsAppFileList(List<HsJsFileInfo> list) {
+    }
+
+    public void getHsMusicFileList(List<HsMultimediaFileInfo> list) {
+    }
+
+    public void getHsRingtoneCallFileList(List<HsMultimediaFileInfo> list) {
+    }
+
+    public void getHsRingtoneClockFileList(List<HsMultimediaFileInfo> list) {
+    }
+
+    public void getHsRingtoneMsgFileList(List<HsMultimediaFileInfo> list) {
+    }
+
+    public void getHsVideoFileList(List<HsMultimediaFileInfo> list) {
+    }
+
+    public void getLiftWristPara(LiftWristPara liftWristPara) {
+    }
+
+    public void getMeasureInfo(MeasureInfo measureInfo) {
+    }
+
+    public void getMeetingFileInfoList(List<MeetingFileInfo> list) {
+    }
+
+    public void getMentalStressRecord(List<MentalStressRecord> list) {
+    }
+
+    public void getNfcErrorCode(int i2) {
+    }
+
+    public void getNotesReminders(List<NotesReminders> list) {
+    }
+
+    public void getOfflineVoiceInfo(OfflineVoiceInfo offlineVoiceInfo) {
+    }
+
+    public void getPrivateBloodComponentMode(BloodComponentPara bloodComponentPara) {
+    }
+
+    public void getPrivateBloodPressureMode(BloodPressurePara bloodPressurePara) {
+    }
+
+    public void getPrivateBloodSugarMode(BloodSugarComponentPara bloodSugarComponentPara) {
+    }
+
+    public void getQuickReplyData(List<QuickReply> list) {
+    }
+
+    public void getRingtoneSettings(List<RingtoneSetting> list) {
+    }
+
+    public void getSedentaryPara(SedentaryBean sedentaryBean) {
+    }
+
+    public void getSleepRecord(List<SleepRecord> list) {
+    }
+
+    public void getSleepReport(List<SleepReport> list) {
+    }
+
+    public void getSnAndCmeiCode(SnAndCmeiInfo snAndCmeiInfo) {
+    }
+
+    public void getSpecifiedCardRawData(NfcCardInfo nfcCardInfo) {
+    }
+
+    public void getSpo2Record(List<Spo2Record> list) {
+    }
+
+    public void getSportListInfo(SportListInfo sportListInfo) {
+    }
+
+    public void getStepsRecord(List<StepsRecord> list) {
+    }
+
+    public void getSystemFunctionSwitch(SystemFunctionSwitch systemFunctionSwitch) {
+    }
+
+    public void getSystemInfo(byte[] bArr) {
+    }
+
+    public void getTargetSet(SportsTargetPara sportsTargetPara) {
+    }
+
+    public void getUserInfo(UserInfo userInfo) {
+    }
+
+    public void incomingCall() {
+    }
+
+    public void modifySpecifiedCard() {
+    }
+
+    @Override // com.fission.wear.sdk.v2.callback.BaseCmdResultListener
+    public abstract void onResultTimeout(String str);
+
+    public void onUpdateDialProgress(int i2, int i3) {
+    }
+
+    public void pushAppNotification() {
+    }
+
+    public void readDecryptionKeyData(String str) {
+    }
+
+    @Override // com.fission.wear.sdk.v2.callback.BaseCmdResultListener
+    public abstract void sendFail(String str);
+
+    public void sendGpsCommand(CommunicatGps communicatGps) {
+    }
+
+    public void sendMusicInfo() {
+    }
+
+    @Override // com.fission.wear.sdk.v2.callback.BaseCmdResultListener
+    public abstract void sendSuccess(String str);
+
+    public void setAgpsLocation() {
+    }
+
+    public void setAlarmInfos() {
+    }
+
+    public void setAuthorizationCode() {
+    }
+
+    public void setDecryptionKeyResult() {
+    }
+
+    public void setDndPara() {
+    }
+
+    public void setDrinkWaterPara() {
+    }
+
+    public void setFemalePhysiology() {
+    }
+
+    public void setHbModelPara() {
+    }
+
+    public void setHrDetectPara() {
+    }
+
+    public void setHrWarnPara() {
+    }
+
+    public void setHrlevAlgoPara() {
+    }
+
+    public void setLiftWristPara() {
+    }
+
+    public void setLocationInfo() {
+    }
+
+    public void setNfcDuplicateCard() {
+    }
+
+    public void setNotesReminders() {
+    }
+
+    public void setPhoneBooks() {
+    }
+
+    public void setPrivateBloodComponentMode() {
+    }
+
+    public void setPrivateBloodPressureMode() {
+    }
+
+    public void setPrivateBloodSugarMode() {
+    }
+
+    public void setQuickReplyData() {
+    }
+
+    public void setRingtoneSettings() {
+    }
+
+    public void setSedentaryPara() {
+    }
+
+    public void setSnAndCmeiCode() {
+    }
+
+    public void setTargetSet() {
+    }
+
+    public void setUserInfo() {
+    }
+
+    public void setWeather() {
+    }
+
+    public void setWeatherDetail() {
+    }
+
+    public void switchNfcCardReadingMode() {
+    }
+}
