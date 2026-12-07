@@ -1,0 +1,562 @@
+package com.realsil.sdk.dfu.image.stream;
+
+import com.realsil.sdk.core.logger.ZLogger;
+import com.realsil.sdk.core.utility.ByteArrayConverter;
+import com.realsil.sdk.core.utility.DataConverter;
+import com.realsil.sdk.core.utility.StringUtils;
+import com.realsil.sdk.dfu.RtkDfu;
+import com.realsil.sdk.dfu.g.a;
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UnsupportedEncodingException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import kotlin.UShort;
+
+/* JADX INFO: loaded from: classes6.dex */
+public abstract class BaseBinInputStream extends BufferedInputStream {
+    public static final int AUTH_HEADER_BUF_SIZE = 304;
+    public static final int COMPARE_VERSION_EQUAL = 0;
+    public static final int COMPARE_VERSION_HIGH = 1;
+    public static final int COMPARE_VERSION_LOW = -1;
+    public static final int DFU_HEADER_BUF_SIZE = 12;
+    public static final int HEADER_SIZE = 12;
+    public static final int IMAGE_SIZE_MECHANISM_IMAGE_HEADER = 0;
+    public static final int IMAGE_SIZE_MECHANISM_MP_HEADER_DATA_LENGTH = 1;
+    public static final int IMAGE_SIZE_MECHANISM_MP_HEADER_IMAGE_SIZE = 2;
+    public static final int IMAGE_TYPE_COMPRESSED = 27;
+    public static final int IMAGE_TYPE_NORMAL = 11;
+    public static int MPHEADER_PARSE_FORMAT = 1;
+    public static int MPHEADER_PARSE_HEADER = 0;
+    public static int MPHEADER_PARSE_MARK = 1;
+    public static final int PACKET_SIZE_DEF = 20;
+    public static final int SHA256_LENGTH = 32;
+    public int A;
+    public int B;
+    public int C;
+    public byte[] D;
+    public String E;
+    public int F;
+    public int G;
+
+    /* JADX INFO: renamed from: a, reason: collision with root package name */
+    public boolean f5838a;
+
+    /* JADX INFO: renamed from: b, reason: collision with root package name */
+    public boolean f5839b;
+
+    /* JADX INFO: renamed from: c, reason: collision with root package name */
+    public boolean f5840c;
+    public int compressMode;
+    public boolean compressed;
+    public int customizeId;
+
+    /* JADX INFO: renamed from: d, reason: collision with root package name */
+    public final byte[] f5841d;
+
+    /* JADX INFO: renamed from: e, reason: collision with root package name */
+    public List f5842e;
+
+    /* JADX INFO: renamed from: f, reason: collision with root package name */
+    public int f5843f;
+
+    /* JADX INFO: renamed from: g, reason: collision with root package name */
+    public int f5844g;
+
+    /* JADX INFO: renamed from: h, reason: collision with root package name */
+    public final byte[] f5845h;
+
+    /* JADX INFO: renamed from: i, reason: collision with root package name */
+    public int f5846i;
+    public byte icType;
+    public int imageVersion;
+    public boolean isMergeBandFile;
+
+    /* JADX INFO: renamed from: j, reason: collision with root package name */
+    public boolean f5847j;
+
+    /* JADX INFO: renamed from: k, reason: collision with root package name */
+    public int f5848k;
+    public int l;
+    public int m;
+    public int n;
+    public int normalUpgradeOrder;
+    public String o;
+    public int otaVersion;
+    public int p;
+    public int q;
+    public byte r;
+    public short s;
+    public int t;
+    public int tempBufferCheckUpgradeOrder;
+    public byte[] u;
+    public byte[] v;
+    public int versionCheckOrder;
+    public int w;
+    public final int x;
+    public int y;
+    public int z;
+
+    public BaseBinInputStream(InputStream inputStream, int i2, int i3) throws IOException {
+        super(new BufferedInputStream(inputStream));
+        this.f5838a = true;
+        this.f5839b = RtkDfu.VDBG;
+        this.f5840c = RtkDfu.TDBG;
+        this.otaVersion = 0;
+        this.l = 0;
+        this.o = "";
+        this.t = 0;
+        this.w = 11;
+        this.z = 1;
+        this.A = 1;
+        this.versionCheckOrder = 254;
+        this.normalUpgradeOrder = 0;
+        this.tempBufferCheckUpgradeOrder = 1;
+        this.B = 0;
+        this.C = 0;
+        this.E = "";
+        this.F = 0;
+        this.isMergeBandFile = false;
+        this.compressed = false;
+        this.compressMode = 1;
+        this.f5838a = RtkDfu.DEBUG_ENABLE;
+        this.t = i2;
+        this.x = i3;
+        this.f5841d = new byte[512];
+        this.f5845h = new byte[12];
+        this.u = new byte[12];
+        this.y = 0;
+        c();
+    }
+
+    public static int toUnsigned(short s) {
+        return s & UShort.MAX_VALUE;
+    }
+
+    public void a(ByteBuffer byteBuffer) {
+    }
+
+    public boolean b() {
+        List list = this.f5842e;
+        return list != null && list.size() > 0;
+    }
+
+    public final void c() throws IOException {
+        if (MPHEADER_PARSE_FORMAT == MPHEADER_PARSE_MARK && markSupported()) {
+            g();
+        } else {
+            h();
+        }
+    }
+
+    public final void d() {
+        if (this.f5839b) {
+            ZLogger.v("dfuHeader=" + DataConverter.bytes2Hex(this.u));
+        }
+        ByteBuffer byteBufferWrap = ByteBuffer.wrap(this.u, 0, 12);
+        byteBufferWrap.order(ByteOrder.LITTLE_ENDIAN);
+        a(byteBufferWrap);
+    }
+
+    public final void e() {
+        if (this.f5839b) {
+            ZLogger.v("mpHeaderBuf=" + DataConverter.bytes2Hex(this.f5841d));
+        }
+        List listA = a.a(this.f5841d);
+        this.f5842e = listA;
+        if (listA.isEmpty()) {
+            ZLogger.d(this.f5838a, "not found mp header");
+            return;
+        }
+        for (a aVar : this.f5842e) {
+            byte[] bArrA = aVar.a();
+            if (bArrA != null && bArrA.length > 0) {
+                int iB = aVar.b();
+                if (iB != 27) {
+                    if (iB == 29) {
+                        this.D = bArrA;
+                    } else if (iB == 30) {
+                        this.E = a(bArrA);
+                    } else if (iB == 1) {
+                        this.m = ByteArrayConverter.toShort(bArrA, 0, 0);
+                    } else if (iB == 2) {
+                        this.n = ByteArrayConverter.toInt(bArrA, 0, 0);
+                    } else if (iB == 3) {
+                        this.o = b(bArrA);
+                    } else if (iB != 4) {
+                        switch (iB) {
+                            case 17:
+                                this.otaVersion = bArrA[0] & 255;
+                                break;
+                            case 18:
+                                if (bArrA.length >= 2) {
+                                    this.f5846i = ByteArrayConverter.toShort(bArrA, 0, 0);
+                                    this.f5847j = true;
+                                }
+                                break;
+                            case 19:
+                                if (bArrA.length >= 4) {
+                                    this.p = ByteArrayConverter.toInt(bArrA, 0, 0);
+                                }
+                                break;
+                            case 20:
+                                if (bArrA.length >= 4) {
+                                    int i2 = ByteArrayConverter.toInt(bArrA, 0, 0);
+                                    this.f5844g = i2;
+                                    if (this.l < 2) {
+                                        this.l = 2;
+                                        this.f5848k = i2 - 12;
+                                    }
+                                }
+                                break;
+                            case 21:
+                                if (bArrA.length >= 2) {
+                                    this.q = ByteArrayConverter.toShort(bArrA, 0, 0);
+                                }
+                                break;
+                            case 22:
+                                if (bArrA.length >= 4) {
+                                    this.imageVersion = ByteArrayConverter.toInt(bArrA, 0, 0);
+                                }
+                                break;
+                        }
+                    } else if (bArrA.length >= 4) {
+                        int i3 = ByteArrayConverter.toInt(bArrA, 0, 0);
+                        this.f5843f = i3;
+                        if (this.l < 1) {
+                            this.l = 1;
+                            this.f5848k = i3 - 12;
+                        }
+                    }
+                } else if (bArrA.length >= 4) {
+                    this.B = 1;
+                    this.C = ByteArrayConverter.toInt(bArrA, 0, 0);
+                }
+            }
+        }
+        if (this.f5838a) {
+            Locale locale = Locale.US;
+            ZLogger.d(String.format(locale, "MpHeader: binId=0x%04x, binVersion=0x%04x, partNumber=%s, mpDataLength=0x%08x(%d), otaVersion=0x%02x,  mImageSizeMechanism=0x%02x", Integer.valueOf(this.m), Integer.valueOf(this.n), this.o, Integer.valueOf(this.f5843f), Integer.valueOf(this.f5843f), Integer.valueOf(this.otaVersion), Integer.valueOf(this.l)));
+            if (this.otaVersion > 0) {
+                ZLogger.d(String.format(locale, "imageId=0x%04x, flashAddr=0x%08x, mpImageSize=0x%08x(%d), secureVersion=0x%04x, imageVersion=0x%08x", Integer.valueOf(this.f5846i), Integer.valueOf(this.p), Integer.valueOf(this.f5844g), Integer.valueOf(this.f5844g), Integer.valueOf(this.q), Integer.valueOf(this.imageVersion)));
+            }
+        }
+    }
+
+    public final void f() {
+        if (this.f5839b) {
+            ZLogger.v("headBuf=" + DataConverter.bytes2Hex(this.f5845h));
+        }
+        ByteBuffer byteBufferWrap = ByteBuffer.wrap(this.f5845h, 0, 12);
+        byteBufferWrap.order(ByteOrder.LITTLE_ENDIAN);
+        a(byteBufferWrap);
+    }
+
+    public final void g() throws IOException {
+        mark(0);
+        read(this.f5841d, 0, 512);
+        e();
+        if (!b()) {
+            ZLogger.v(this.f5839b, "reset to begin");
+            reset();
+        }
+        ZLogger.v(this.f5839b, String.format(Locale.US, "isNeedReadDfuHeader=%b, available=%d", Boolean.valueOf(isNeedReadDfuHeader()), Integer.valueOf(available())));
+        if (!isNeedReadDfuHeader() || available() < this.t + 12) {
+            read(this.f5845h, 0, 12);
+            System.arraycopy(this.f5845h, 0, this.u, 0, 12);
+            f();
+            return;
+        }
+        mark(0);
+        try {
+            skip(this.t);
+        } catch (IOException unused) {
+            ZLogger.w(this.f5838a, "skip error");
+        }
+        read(this.u, 0, 12);
+        d();
+        reset();
+        read(this.f5845h, 0, 12);
+    }
+
+    public int getActiveCompareVersionFlag() {
+        return this.z;
+    }
+
+    public int getBinId() {
+        return this.m;
+    }
+
+    public int getBinVersion() {
+        return this.n;
+    }
+
+    public int getCustomizeId() {
+        return this.customizeId;
+    }
+
+    public byte[] getDfuHeader() {
+        return this.u;
+    }
+
+    public int getFlashAddr() {
+        return this.p;
+    }
+
+    public byte[] getHeaderBuf() {
+        return this.f5845h;
+    }
+
+    public int getIcType() {
+        return this.icType & 255;
+    }
+
+    public String getImageFeature() {
+        return this.E;
+    }
+
+    public int getImageId() {
+        return this.f5846i;
+    }
+
+    public int getImageSize() {
+        return this.f5848k;
+    }
+
+    public int getImageVersion() {
+        return this.imageVersion;
+    }
+
+    public int getInactiveVersionCompFlag() {
+        return this.A;
+    }
+
+    public int getOtaVersion() {
+        return this.otaVersion;
+    }
+
+    public byte[] getPubKeyHash() {
+        return this.D;
+    }
+
+    public int getSecureVersion() {
+        return this.q;
+    }
+
+    public byte[] getSha256() {
+        return this.v;
+    }
+
+    public int getTotalImageSize() {
+        return this.f5848k + 12;
+    }
+
+    public final void h() throws IOException {
+        read(this.f5845h, 0, 12);
+        byte[] bArr = this.f5845h;
+        if (bArr[0] == 1 && bArr[1] == 0 && bArr[2] == 2) {
+            System.arraycopy(bArr, 0, this.f5841d, 0, 12);
+            read(this.f5841d, 12, 500);
+            e();
+            read(this.f5845h, 0, 12);
+        }
+        ZLogger.v(this.f5839b, String.format(Locale.US, "isNeedReadDfuHeader=%b, available=%d", Boolean.valueOf(isNeedReadDfuHeader()), Integer.valueOf(available())));
+        if (isNeedReadDfuHeader()) {
+            int iAvailable = available();
+            int i2 = this.t;
+            if (iAvailable >= i2 + 12) {
+                byte[] bArr2 = new byte[i2];
+                System.arraycopy(this.f5845h, 0, bArr2, 0, 12);
+                read(bArr2, 12, this.t - 12);
+                read(this.u, 0, 12);
+                d();
+                return;
+            }
+        }
+        System.arraycopy(this.f5845h, 0, this.u, 0, 12);
+        f();
+    }
+
+    public boolean isMergeBandFile() {
+        return this.isMergeBandFile && this.compressMode == 0;
+    }
+
+    public boolean isNeedReadDfuHeader() {
+        return this.t > 0;
+    }
+
+    public boolean isTempBufferCheckSupported() {
+        return this.tempBufferCheckUpgradeOrder != 0;
+    }
+
+    public void parseImageHeaderEx() {
+        int i2;
+        int i3;
+        try {
+            int iA = a();
+            int i4 = iA - 12;
+            int i5 = iA + 20;
+            if (this.f5846i == 10148) {
+                i2 = 1014;
+                i3 = 1016;
+            } else {
+                i2 = 0;
+                i3 = 0;
+            }
+            int iMax = Math.max(i5, i3);
+            ZLogger.v(this.f5838a, String.format("buf1=%d, vpIdBuf=%d, bufferSize=%d", Integer.valueOf(i5), Integer.valueOf(i3), Integer.valueOf(iMax)));
+            byte[] bArr = new byte[iMax];
+            if (i5 <= i3) {
+                int i6 = read(bArr, 0, i5);
+                ZLogger.v(this.f5838a, String.format("readOffset=%d, buffer1=%s", Integer.valueOf(i6), DataConverter.bytes2Hex(bArr)));
+                if (i6 > 0) {
+                    byte[] bArr2 = new byte[32];
+                    this.v = bArr2;
+                    System.arraycopy(bArr, i4, bArr2, 0, 32);
+                    ZLogger.v(this.f5839b, "sha256=" + DataConverter.bytes2Hex(this.v));
+                }
+                int i7 = read(bArr, i5, iMax - i5);
+                ZLogger.v(this.f5838a, String.format("readOffset=%d, buffer1=%s", Integer.valueOf(i7), DataConverter.bytes2Hex(bArr)));
+                if (i7 > 0) {
+                    byte[] bArr3 = new byte[2];
+                    System.arraycopy(bArr, i2, bArr3, 0, 2);
+                    short s = ByteArrayConverter.toShort(bArr3, 0, 0);
+                    this.customizeId = s;
+                    ZLogger.v(this.f5839b, String.format("customizeId=%04X", Integer.valueOf(s)));
+                    return;
+                }
+                return;
+            }
+            if (i3 > 0) {
+                int i8 = read(bArr, 0, i3);
+                ZLogger.v(String.format("readOffset=%d, buffer1=%s", Integer.valueOf(i8), DataConverter.bytes2Hex(bArr)));
+                if (i8 > 0) {
+                    byte[] bArr4 = new byte[2];
+                    System.arraycopy(bArr, i2, bArr4, 0, 2);
+                    short s2 = ByteArrayConverter.toShort(bArr4, 0, 0);
+                    this.customizeId = s2;
+                    ZLogger.v(this.f5839b, String.format("customizeId=%04X", Integer.valueOf(s2)));
+                }
+            }
+            int i9 = read(bArr, i3, iMax - i3);
+            ZLogger.v(String.format("readOffset=%d, buffer1=%s", Integer.valueOf(i9), DataConverter.bytes2Hex(bArr)));
+            if (i9 > 0) {
+                byte[] bArr5 = new byte[32];
+                this.v = bArr5;
+                System.arraycopy(bArr, i4, bArr5, 0, 32);
+                ZLogger.v(this.f5839b, "sha256=" + DataConverter.bytes2Hex(this.v));
+            }
+        } catch (Exception e2) {
+            ZLogger.w(e2.toString());
+        }
+    }
+
+    @Override // java.io.BufferedInputStream, java.io.FilterInputStream, java.io.InputStream
+    public int read() {
+        throw new UnsupportedOperationException("Use readPacket() method instead");
+    }
+
+    public int readPacket(byte[] bArr) throws IOException {
+        return read(bArr, this.x);
+    }
+
+    public int remainNumInPackets(int i2) {
+        int iRemainSizeInBytes = remainSizeInBytes();
+        return (iRemainSizeInBytes / i2) + (iRemainSizeInBytes % i2 > 0 ? 1 : 0);
+    }
+
+    public int remainSizeInBytes() {
+        return this.f5848k - this.y;
+    }
+
+    @Override // java.io.BufferedInputStream, java.io.FilterInputStream, java.io.InputStream
+    public synchronized void reset() throws IOException {
+        super.reset();
+        this.y = 0;
+    }
+
+    public void setActiveCompareVersionFlag(int i2) {
+        this.z = i2;
+    }
+
+    public void setCustomizeId(int i2) {
+        this.customizeId = i2;
+    }
+
+    public void setInactiveVersionCompFlag(int i2) {
+        this.A = i2;
+    }
+
+    public void setSha256(byte[] bArr) {
+        this.v = bArr;
+    }
+
+    public String toString() {
+        StringBuilder sb = new StringBuilder("BinInputStream{");
+        Locale locale = Locale.US;
+        sb.append(String.format(locale, "\n\totaVersion=0x%02X, icType=0x%02X, imageId=0x%04X,binId=0x%04X, imageVersion=0x%08X, imageSize=0x%08X(%d)", Integer.valueOf(this.otaVersion), Byte.valueOf(this.icType), Integer.valueOf(this.f5846i), Integer.valueOf(this.m), Integer.valueOf(this.imageVersion), Integer.valueOf(this.f5848k), Integer.valueOf(this.f5848k)));
+        sb.append(String.format(locale, "\n\tactiveCompareVersionFlag=%d, inactiveVersionCompFlag=%d,upgradeOrder=(%d-%d)", Integer.valueOf(this.z), Integer.valueOf(this.A), Integer.valueOf(this.normalUpgradeOrder), Integer.valueOf(this.tempBufferCheckUpgradeOrder)));
+        byte[] bArr = this.D;
+        if (bArr != null && bArr.length > 0) {
+            sb.append(String.format("\n\tpubKeyHash=%s", DataConverter.bytes2Hex(bArr)));
+        }
+        sb.append(String.format("\n\tsha256, src=%d, offset=%d, value=%s", Integer.valueOf(this.B), Integer.valueOf(this.C), DataConverter.bytes2Hex(this.v)));
+        if (!StringUtils.isEmpty(this.E)) {
+            sb.append(String.format("\n\timageFeature=%s", this.E));
+        }
+        sb.append("\n}");
+        return sb.toString();
+    }
+
+    public final int a() {
+        if (this.B == 1) {
+            return this.C;
+        }
+        byte b2 = this.icType;
+        return (b2 == 11 || b2 == 17) ? 272 : 372;
+    }
+
+    public final String b(byte[] bArr) {
+        int length = bArr.length;
+        for (int length2 = bArr.length - 1; length2 >= 0; length2--) {
+            byte b2 = bArr[length2];
+            if (b2 == -1 || b2 == 0) {
+                length--;
+            }
+        }
+        try {
+            return new String(bArr, 0, length, "ascii");
+        } catch (UnsupportedEncodingException e2) {
+            ZLogger.w(e2.toString());
+            return "";
+        }
+    }
+
+    @Override // java.io.FilterInputStream, java.io.InputStream
+    public int read(byte[] bArr) throws IOException {
+        return read(bArr, bArr.length);
+    }
+
+    public int read(byte[] bArr, int i2) throws IOException {
+        int i3 = read(bArr, 0, i2);
+        if (i3 > 0) {
+            this.y += i3;
+        }
+        return i3;
+    }
+
+    public final String a(byte[] bArr) {
+        int length = bArr.length;
+        for (int length2 = bArr.length - 1; length2 >= 0; length2--) {
+            byte b2 = bArr[length2];
+            if (b2 == -1 || b2 == 0) {
+                length--;
+            }
+        }
+        return new String(bArr, 0, length, StandardCharsets.US_ASCII);
+    }
+}
