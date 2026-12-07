@@ -1,0 +1,23 @@
+package com.realsil.sdk.dfu.model;
+
+import com.realsil.sdk.dfu.RtkDfu;
+
+/* JADX INFO: loaded from: classes6.dex */
+public final class OtaDeviceInfo extends DeviceInfo {
+    public OtaDeviceInfo() {
+    }
+
+    public OtaDeviceInfo(int i2) {
+        this(0, i2);
+    }
+
+    public OtaDeviceInfo(int i2, int i3) {
+        this.protocolType = i2;
+        this.f5999a = RtkDfu.DEBUG_ENABLE;
+        this.f6000b = RtkDfu.VDBG;
+        setMode(i3);
+        this.normalBankInfo = new BankInfo();
+        this.bootBankInfo = new BankInfo();
+        this.secureBankInfo = new BankInfo();
+    }
+}
