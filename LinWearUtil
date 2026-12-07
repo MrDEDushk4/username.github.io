@@ -1,0 +1,4891 @@
+package com.lw.commonsdk.utils;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.NotificationChannel;
+import android.app.PendingIntent;
+import android.bluetooth.BluetoothDevice;
+import android.content.ComponentName;
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.MediaPlayer;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.net.ConnectivityManager;
+import android.net.NetworkInfo;
+import android.net.Uri;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+import android.os.Vibrator;
+import android.provider.MediaStore;
+import android.support.v4.media.MediaMetadataCompat;
+import android.telecom.TelecomManager;
+import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
+import android.text.TextUtils;
+import android.text.style.AbsoluteSizeSpan;
+import android.text.style.ForegroundColorSpan;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.KeyEvent;
+import androidx.autofill.HintConstants;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import ce.com.cenewbluesdk.uitl.ByteUtil;
+import cn.hutool.core.text.StrPool;
+import com.android.internal.telephony.ITelephony;
+import com.blankj.utilcode.util.ColorUtils;
+import com.blankj.utilcode.util.ConvertUtils;
+import com.blankj.utilcode.util.FileIOUtils;
+import com.blankj.utilcode.util.LanguageUtils;
+import com.blankj.utilcode.util.LogUtils;
+import com.blankj.utilcode.util.StringUtils;
+import com.blankj.utilcode.util.Utils;
+import com.coolble.bluetoothProfile.model.CoolLanguageType;
+import com.google.android.gms.auth.api.credentials.IdentityProviders;
+import com.gyf.cactus.Cactus;
+import com.gyf.cactus.callback.CactusCallback;
+import com.huawei.hms.feature.dynamic.f.e;
+import com.huawei.hms.framework.common.hianalytics.WiseOpenHianalyticsData;
+import com.jieli.bluetooth_connect.util.BluetoothUtil;
+import com.lw.commonres.R;
+import com.lw.commonsdk.C;
+import com.lw.commonsdk.LinWearApplication;
+import com.lw.commonsdk.entities.ModifyWatchInfo;
+import com.lw.commonsdk.event.RefreshEvent;
+import com.lw.commonsdk.gen.CountryEntity;
+import com.lw.commonsdk.gen.DbManager;
+import com.lw.commonsdk.gen.NotificationEntity;
+import com.lw.commonsdk.gen.NotificationEntityDao;
+import com.lw.commonsdk.gen.SportTargetEntity;
+import com.lw.commonsdk.gen.SportTargetEntityDao;
+import com.lw.commonsdk.notification.CustomNotificationListenerService;
+import com.lw.commonsdk.sdk.SdkManager;
+import com.tbruyelle.rxpermissions2.RxPermissions;
+import com.veepoo.protocol.model.enums.ELanguage;
+import com.yc.pedometer.sdk.ICallbackStatus;
+import com.yc.pedometer.utils.BandLanguageUtil;
+import io.reactivex.Flowable;
+import io.reactivex.android.schedulers.AndroidSchedulers;
+import io.reactivex.disposables.Disposable;
+import io.reactivex.functions.Consumer;
+import io.reactivex.schedulers.Schedulers;
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UnsupportedEncodingException;
+import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.Charset;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import java.util.zip.CRC32;
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.greendao.query.WhereCondition;
+import xcrash.Util;
+
+/* JADX INFO: loaded from: classes6.dex */
+public class LinWearUtil {
+    public static final String REGEX_EMAIL = "^[a-z0-9A-Z]+[- | a-z0-9A-Z . _]+@([a-z0-9A-Z]+(-[a-z0-9A-Z]+)?\\.)+[a-z]{2,}$";
+    public static final String REGEX_MOBILE = "^[1-9][0-9]{10}$";
+    public static final String REGEX_PASSWORD = "^[a-zA-Z][\\w]{7,15}$";
+    private static boolean isDnd;
+    private static long lastClickTime;
+    private static String lastMusicName;
+    private static boolean lastPlayState;
+    private static long lastPosition;
+    private static int lastVolume;
+    private static AudioManager mAudioManager;
+    private static ComponentName mComponentName;
+    private static Disposable mFindDisposable;
+    public static List<MediaController> mMediaControllers;
+    private static MediaPlayer mMediaPlayer;
+    private static MediaSessionManager mMediaSessionManager;
+    private static Disposable mMusicDisposable;
+    private static NotificationEntityDao mNotificationEntityDao;
+    private static MediaSessionManager.OnActiveSessionsChangedListener mOnActiveSessionsChangedListener;
+    private static MediaController.Callback mSessionCallback;
+    private static Disposable mSyncMusicDisposable;
+    private static TelecomManager mTelecomManager;
+    private static Vibrator mVibrator;
+    private static long[] pattern;
+    public static final String ASSETS_CUSTOM_DIAL_DIR = "custom_dial_data" + File.separator;
+    public static final String ASSETS_CUSTOM_MAP_DIR = "custom_map" + File.separator;
+    public static final String ASSETS_CUSTOM_MAP_TRACK_DIR = "custom_map_track" + File.separator;
+    public static final String ASSETS_MEETING = "meeting_config" + File.separator;
+    private static int mPlayState = 0;
+    private static long mPlaybackProgress = 0;
+    private static int mOriginalVolume = -1;
+    private static String trackName = "";
+    private static String artistName = "";
+    private static String albumName = "";
+    private static int duration = 0;
+    private static HashMap<String, List<String>> hashMap = new HashMap<String, List<String>>() { // from class: com.lw.commonsdk.utils.LinWearUtil.3
+        {
+            put("Xiaomi", Arrays.asList("com.miui.securitycenter/com.miui.permcenter.autostart.AutoStartManagementActivity", "com.miui.securitycenter"));
+            put("samsung", Arrays.asList("com.samsung.android.sm_cn/com.samsung.android.sm.ui.ram.AutoRunActivity", "com.samsung.android.sm_cn/com.samsung.android.sm.ui.appmanagement.AppManagementActivity", "com.samsung.android.sm_cn/com.samsung.android.sm.ui.cstyleboard.SmartManagerDashBoardActivity", "com.samsung.android.sm_cn/.ui.ram.RamActivity", "com.samsung.android.sm_cn/.app.dashboard.SmartManagerDashBoardActivity", "com.samsung.android.sm/com.samsung.android.sm.ui.ram.AutoRunActivity", "com.samsung.android.sm/com.samsung.android.sm.ui.appmanagement.AppManagementActivity", "com.samsung.android.sm/com.samsung.android.sm.ui.cstyleboard.SmartManagerDashBoardActivity", "com.samsung.android.sm/.ui.ram.RamActivity", "com.samsung.android.sm/.app.dashboard.SmartManagerDashBoardActivity", "com.samsung.android.lool/com.samsung.android.sm.ui.battery.BatteryActivity", "com.samsung.android.sm_cn", "com.samsung.android.sm"));
+            put("HUAWEI", Arrays.asList("com.huawei.systemmanager/.startupmgr.ui.StartupNormalAppListActivity", "com.huawei.systemmanager/.appcontrol.activity.StartupAppControlActivity", "com.huawei.systemmanager/.optimize.process.ProtectActivity", "com.huawei.systemmanager/.optimize.bootstart.BootStartActivity", "com.huawei.systemmanager"));
+            put("vivo", Arrays.asList("com.iqoo.secure/.ui.phoneoptimize.BgStartUpManager", "com.iqoo.secure/.safeguard.PurviewTabActivity", "com.vivo.permissionmanager/.activity.BgStartUpManagerActivity", "com.iqoo.secure", "com.vivo.permissionmanager"));
+            put("Meizu", Arrays.asList("com.meizu.safe/.permission.SmartBGActivity", "com.meizu.safe/.permission.PermissionMainActivity", "com.meizu.safe"));
+            put(Util.Rom.ROM_OPPO, Arrays.asList("com.coloros.safecenter/.startupapp.StartupAppListActivity", "com.coloros.safecenter/.permission.startup.StartupAppListActivity", "com.oppo.safe/.permission.startup.StartupAppListActivity", "com.coloros.oppoguardelf/com.coloros.powermanager.fuelgaue.PowerUsageModelActivity", "com.coloros.safecenter/com.coloros.privacypermissionsentry.PermissionTopActivity", "com.coloros.safecenter", "com.oppo.safe", "com.coloros.oppoguardelf"));
+            put("oneplus", Arrays.asList("com.oneplus.security/.chainlaunch.view.ChainLaunchAppListActivity", "com.oneplus.security"));
+            put("letv", Arrays.asList("com.letv.android.letvsafe/.AutobootManageActivity", "com.letv.android.letvsafe/.BackgroundAppManageActivity", "com.letv.android.letvsafe"));
+            put("zte", Arrays.asList("com.zte.heartyservice/.autorun.AppAutoRunManager", "com.zte.heartyservice"));
+            put("F", Arrays.asList("com.gionee.softmanager/.MainActivity", "com.gionee.softmanager"));
+            put("smartisanos", Arrays.asList("com.smartisanos.security/.invokeHistory.InvokeHistoryActivity", "com.smartisanos.security"));
+            put("360", Arrays.asList("com.yulong.android.coolsafe/.ui.activity.autorun.AutoRunListActivity", "com.yulong.android.coolsafe"));
+            put("ulong", Arrays.asList("com.yulong.android.coolsafe/.ui.activity.autorun.AutoRunListActivity", "com.yulong.android.coolsafe"));
+            put("coolpad", Arrays.asList("com.yulong.android.security/com.yulong.android.seccenter.tabbarmain", "com.yulong.android.security"));
+            put("lenovo", Arrays.asList("com.lenovo.security/.purebackground.PureBackgroundActivity", "com.lenovo.security"));
+            put("htc", Arrays.asList("com.htc.pitroad/.landingpage.activity.LandingPageActivity", "com.htc.pitroad"));
+            put("asus", Arrays.asList("com.asus.mobilemanager/.MainActivity", "com.asus.mobilemanager"));
+        }
+    };
+
+    private static int RGB888ToRGB565(int rgb8888) {
+        return (((rgb8888 >> 19) & 31) << 11) | ((rgb8888 >> 3) & 31) | (((rgb8888 >> 10) & 63) << 5);
+    }
+
+    private static int bgr565Value(int color) {
+        return ((color & 248) << 8) | (((color >> 8) & 252) << 3) | (((color >> 16) & 255) >> 3);
+    }
+
+    public static int convertOtaConnectStatus(int status) {
+        if (status != 1) {
+            return status != 2 ? 0 : 1;
+        }
+        return 3;
+    }
+
+    public static int convertWatchConnectStatus(int status) {
+        if (status != 1) {
+            return status != 2 ? 0 : 1;
+        }
+        return 3;
+    }
+
+    public static int getBloodPressureLevel(int db, int sb) {
+        if (sb >= 180 || db >= 110) {
+            return 1;
+        }
+        if (sb > 159 && sb < 180) {
+            return 2;
+        }
+        if (db > 99 && db < 110) {
+            return 2;
+        }
+        if (sb > 139 && sb < 160) {
+            return 3;
+        }
+        if (db > 89 && db < 100) {
+            return 3;
+        }
+        if (sb <= 119 || sb >= 140) {
+            return (db <= 79 || db >= 90) ? 5 : 4;
+        }
+        return 4;
+    }
+
+    public static int getFissionSportType(int model) {
+        switch (model) {
+            case 0:
+                return 3;
+            case 1:
+                return 1;
+            case 2:
+                return 4;
+            case 3:
+                return 2;
+            case 4:
+                return 10;
+            case 5:
+                return 6;
+            case 6:
+                return 5;
+            case 7:
+            case 10:
+            case 16:
+            case 26:
+            case 27:
+            case 29:
+            case 30:
+            case 126:
+            default:
+                return 1;
+            case 8:
+                return 15;
+            case 9:
+                return 14;
+            case 11:
+            case 38:
+                return 31;
+            case 12:
+            case 31:
+                return 24;
+            case 13:
+                return 17;
+            case 14:
+                return 16;
+            case 15:
+                return 18;
+            case 17:
+                return 13;
+            case 18:
+                return 22;
+            case 19:
+                return 11;
+            case 20:
+                return 7;
+            case 21:
+                return 19;
+            case 22:
+                return 8;
+            case 23:
+                return 21;
+            case 24:
+                return 12;
+            case 25:
+                return 9;
+            case 28:
+                return 23;
+            case 32:
+                return 25;
+            case 33:
+                return 26;
+            case 34:
+                return 27;
+            case 35:
+                return 28;
+            case 36:
+                return 29;
+            case 37:
+                return 30;
+            case 39:
+                return 32;
+            case 40:
+                return 33;
+            case 41:
+                return 34;
+            case 42:
+                return 35;
+            case 43:
+                return 36;
+            case 44:
+                return 37;
+            case 45:
+                return 38;
+            case 46:
+                return 39;
+            case 47:
+                return 40;
+            case 48:
+                return 41;
+            case 49:
+                return 42;
+            case 50:
+            case 105:
+                return 43;
+            case 51:
+                return 44;
+            case 52:
+                return 45;
+            case 53:
+                return 46;
+            case 54:
+                return 47;
+            case 55:
+                return 48;
+            case 56:
+                return 49;
+            case 57:
+                return 50;
+            case 58:
+                return 51;
+            case 59:
+                return 52;
+            case 60:
+                return 53;
+            case 61:
+                return 54;
+            case 62:
+                return 55;
+            case 63:
+                return 56;
+            case 64:
+                return 57;
+            case 65:
+                return 58;
+            case 66:
+                return 59;
+            case 67:
+                return 60;
+            case 68:
+                return 61;
+            case 69:
+                return 20;
+            case 70:
+                return 62;
+            case 71:
+                return 63;
+            case 72:
+                return 64;
+            case 73:
+                return 65;
+            case 74:
+                return 66;
+            case 75:
+                return 67;
+            case 76:
+                return 68;
+            case 77:
+                return 69;
+            case 78:
+                return 70;
+            case 79:
+                return 71;
+            case 80:
+                return 72;
+            case 81:
+                return 73;
+            case 82:
+                return 74;
+            case 83:
+                return 75;
+            case 84:
+                return 76;
+            case 85:
+                return 77;
+            case 86:
+                return 78;
+            case 87:
+                return 79;
+            case 88:
+                return 80;
+            case 89:
+                return 81;
+            case 90:
+                return 82;
+            case 91:
+                return 83;
+            case 92:
+                return 84;
+            case 93:
+                return 85;
+            case 94:
+                return 86;
+            case 95:
+                return 87;
+            case 96:
+                return 88;
+            case 97:
+                return 89;
+            case 98:
+                return 90;
+            case 99:
+                return 91;
+            case 100:
+                return 92;
+            case 101:
+                return 93;
+            case 102:
+                return 94;
+            case 103:
+                return 95;
+            case 104:
+                return 96;
+            case 106:
+                return 97;
+            case 107:
+                return 98;
+            case 108:
+                return 99;
+            case 109:
+                return 100;
+            case 110:
+                return 101;
+            case 111:
+                return 102;
+            case 112:
+                return 103;
+            case 113:
+                return 104;
+            case 114:
+                return 105;
+            case 115:
+                return 106;
+            case 116:
+                return 107;
+            case 117:
+                return 108;
+            case 118:
+                return 109;
+            case 119:
+                return 110;
+            case 120:
+                return 111;
+            case 121:
+                return 112;
+            case 122:
+                return 113;
+            case 123:
+                return 114;
+            case 124:
+                return 115;
+            case 125:
+                return 116;
+            case 127:
+                return 127;
+            case 128:
+                return 128;
+            case 129:
+                return 129;
+            case 130:
+                return 130;
+            case 131:
+                return 131;
+            case 132:
+                return 132;
+            case 133:
+                return 133;
+            case 134:
+                return 134;
+            case 135:
+                return 135;
+            case 136:
+                return 136;
+            case 137:
+                return 137;
+            case 138:
+                return 138;
+            case 139:
+                return 139;
+            case 140:
+                return 140;
+            case 141:
+                return 141;
+            case 142:
+                return 142;
+            case 143:
+                return 143;
+            case 144:
+                return 144;
+            case 145:
+                return 145;
+            case 146:
+                return 146;
+            case 147:
+                return 147;
+            case 148:
+                return 148;
+            case 149:
+                return 149;
+            case 150:
+                return 150;
+            case 151:
+                return 151;
+        }
+    }
+
+    public static int getWkSportId(int type) {
+        switch (type) {
+            case 16:
+                return 15;
+            case 17:
+                return 14;
+            case 18:
+                return 3;
+            case 19:
+                return 10;
+            case 20:
+                return 13;
+            case 21:
+                return 40;
+            case 22:
+                return 2;
+            case 23:
+                return 4;
+            case 24:
+                return 5;
+            case 25:
+                return 7;
+            case 26:
+                return 8;
+            case 27:
+                return 6;
+            case 28:
+                return 39;
+            case 29:
+                return 95;
+            case 30:
+            case 32:
+            case 35:
+            case 39:
+            case 40:
+            case 51:
+            case 52:
+            case 56:
+            case 57:
+            case 59:
+            case 61:
+            case 62:
+            case 63:
+            case 65:
+            case 71:
+            case 73:
+            case 77:
+            case 78:
+            case 80:
+            case 83:
+            case 84:
+            case 85:
+            case 86:
+            case 87:
+            case 88:
+            case 89:
+            case 90:
+            case 93:
+            case 94:
+            case 96:
+            case 98:
+            case 99:
+            case 100:
+            case 101:
+            case 102:
+            case 105:
+            case 107:
+            case 108:
+            case 109:
+            case 110:
+            case 114:
+            case 116:
+            case 117:
+            case 120:
+            case 121:
+            case 127:
+            case 129:
+            case 130:
+            case 132:
+            case 133:
+            case 137:
+            case 138:
+            case 139:
+            default:
+                return 1;
+            case 31:
+                return 109;
+            case 33:
+                return 18;
+            case 34:
+                return 97;
+            case 36:
+                return 9;
+            case 37:
+                return 60;
+            case 38:
+                return 25;
+            case 41:
+                return 136;
+            case 42:
+                return 41;
+            case 43:
+                return 47;
+            case 44:
+                return 92;
+            case 45:
+                return 11;
+            case 46:
+                return 16;
+            case 47:
+                return 17;
+            case 48:
+                return 39;
+            case 49:
+                return 21;
+            case 50:
+                return 32;
+            case 53:
+                return 111;
+            case 54:
+                return 101;
+            case 55:
+                return 104;
+            case 58:
+                return 72;
+            case 60:
+                return 20;
+            case 64:
+                return 3;
+            case 66:
+                return 73;
+            case 67:
+                return 128;
+            case 68:
+                return 62;
+            case 69:
+                return 22;
+            case 70:
+                return 26;
+            case 72:
+                return 19;
+            case 74:
+                return 63;
+            case 75:
+                return 23;
+            case 76:
+                return 100;
+            case 79:
+                return 59;
+            case 81:
+                return 33;
+            case 82:
+                return 50;
+            case 91:
+                return 57;
+            case 92:
+                return 30;
+            case 95:
+                return 71;
+            case 97:
+                return 35;
+            case 103:
+                return 88;
+            case 104:
+                return 86;
+            case 106:
+                return 106;
+            case 111:
+                return 99;
+            case 112:
+                return 44;
+            case 113:
+                return 36;
+            case 115:
+                return 34;
+            case 118:
+                return 82;
+            case 119:
+                return 83;
+            case 122:
+                return 127;
+            case 123:
+                return 61;
+            case 124:
+                return 12;
+            case 125:
+                return 137;
+            case 126:
+                return 140;
+            case 128:
+                return 84;
+            case 131:
+                return 55;
+            case 134:
+                return 54;
+            case 135:
+                return 56;
+            case 136:
+                return 87;
+            case 140:
+                return 138;
+        }
+    }
+
+    public static byte intToByte(int num) {
+        return (byte) (num & 255);
+    }
+
+    public static boolean isSupportDistance(int model) {
+        if (model != 0 && model != 1 && model != 2 && model != 4 && model != 6 && model != 8 && model != 9 && model != 11 && model != 12 && model != 31 && model != 32 && model != 38 && model != 39 && model != 45 && model != 46) {
+            switch (model) {
+                case 6:
+                case 18:
+                case 34:
+                case 49:
+                case 65:
+                case 67:
+                case 76:
+                case 80:
+                case 92:
+                case 106:
+                case 113:
+                case 125:
+                    break;
+                default:
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    static /* synthetic */ void lambda$findPhone$1(Throwable th) throws Exception {
+    }
+
+    static /* synthetic */ void lambda$syncMusicInfo$3(Throwable th) throws Exception {
+    }
+
+    public static int sportFSSTypeChangeToServiceType(int sportType) {
+        switch (sportType) {
+            case 2:
+                return 21;
+            case 3:
+            case 7:
+            case 10:
+            case 11:
+            case 12:
+            case 14:
+            case 16:
+            case 26:
+            case 27:
+            case 29:
+            case 30:
+            case 105:
+            default:
+                return 0;
+            case 4:
+                return 6;
+            case 5:
+                return 92;
+            case 6:
+                return 19;
+            case 8:
+                return 1;
+            case 9:
+                return 4;
+            case 13:
+                return 3;
+            case 15:
+                return 24;
+            case 17:
+                return 11;
+            case 18:
+                return 71;
+            case 19:
+                return 10;
+            case 20:
+                return 13;
+            case 21:
+                return 29;
+            case 22:
+                return 14;
+            case 23:
+                return 5;
+            case 24:
+                return 15;
+            case 25:
+                return 43;
+            case 28:
+                return 16;
+            case 31:
+                return 2;
+            case 32:
+                return 7;
+            case 33:
+                return 8;
+            case 34:
+                return 9;
+            case 35:
+                return 12;
+            case 36:
+                return 17;
+            case 37:
+                return 18;
+            case 38:
+                return 20;
+            case 39:
+                return 22;
+            case 40:
+                return 23;
+            case 41:
+                return 25;
+            case 42:
+                return 26;
+            case 43:
+                return 27;
+            case 44:
+                return 28;
+            case 45:
+                return 30;
+            case 46:
+                return 31;
+            case 47:
+                return 32;
+            case 48:
+                return 33;
+            case 49:
+                return 34;
+            case 50:
+                return 35;
+            case 51:
+                return 36;
+            case 52:
+                return 37;
+            case 53:
+                return 38;
+            case 54:
+                return 39;
+            case 55:
+                return 40;
+            case 56:
+                return 41;
+            case 57:
+                return 42;
+            case 58:
+                return 44;
+            case 59:
+                return 45;
+            case 60:
+                return 46;
+            case 61:
+                return 47;
+            case 62:
+                return 48;
+            case 63:
+                return 49;
+            case 64:
+                return 50;
+            case 65:
+                return 51;
+            case 66:
+                return 52;
+            case 67:
+                return 53;
+            case 68:
+                return 54;
+            case 69:
+                return 55;
+            case 70:
+                return 56;
+            case 71:
+                return 57;
+            case 72:
+                return 58;
+            case 73:
+                return 59;
+            case 74:
+                return 60;
+            case 75:
+                return 61;
+            case 76:
+                return 62;
+            case 77:
+                return 63;
+            case 78:
+                return 64;
+            case 79:
+                return 65;
+            case 80:
+                return 66;
+            case 81:
+                return 67;
+            case 82:
+                return 68;
+            case 83:
+                return 69;
+            case 84:
+                return 70;
+            case 85:
+                return 72;
+            case 86:
+                return 73;
+            case 87:
+                return 74;
+            case 88:
+                return 75;
+            case 89:
+                return 76;
+            case 90:
+                return 77;
+            case 91:
+                return 78;
+            case 92:
+                return 79;
+            case 93:
+                return 80;
+            case 94:
+                return 81;
+            case 95:
+                return 82;
+            case 96:
+                return 83;
+            case 97:
+                return 84;
+            case 98:
+                return 85;
+            case 99:
+                return 86;
+            case 100:
+                return 87;
+            case 101:
+                return 88;
+            case 102:
+                return 89;
+            case 103:
+                return 90;
+            case 104:
+                return 91;
+            case 106:
+                return 93;
+            case 107:
+                return 94;
+            case 108:
+                return 96;
+            case 109:
+                return 97;
+            case 110:
+                return 98;
+            case 111:
+                return 99;
+            case 112:
+                return 100;
+            case 113:
+                return 101;
+            case 114:
+                return 102;
+            case 115:
+                return 103;
+            case 116:
+                return 104;
+            case 117:
+                return 105;
+            case 118:
+                return 106;
+            case 119:
+                return 107;
+            case 120:
+                return 108;
+            case 121:
+                return 109;
+            case 122:
+                return 110;
+            case 123:
+                return 111;
+            case 124:
+                return 95;
+            case 125:
+                return 112;
+            case 126:
+                return 28;
+            case 127:
+                return 113;
+            case 128:
+                return 114;
+            case 129:
+                return 115;
+            case 130:
+                return 116;
+            case 131:
+                return 117;
+            case 132:
+                return 118;
+            case 133:
+                return 119;
+            case 134:
+                return 120;
+            case 135:
+                return 121;
+            case 136:
+                return 122;
+            case 137:
+                return 123;
+            case 138:
+                return 124;
+            case 139:
+                return 125;
+            case 140:
+                return 126;
+        }
+    }
+
+    public static int sportTypeChangeToAppType(int sportType) {
+        switch (sportType) {
+            case 1:
+                return 1;
+            case 2:
+                return 24;
+            case 3:
+                return 2;
+            case 4:
+                return 14;
+            case 5:
+                return 21;
+            case 6:
+                return 10;
+            case 7:
+                return 25;
+            case 8:
+                return 26;
+            case 9:
+                return 27;
+            case 10:
+                return 11;
+            case 11:
+                return 13;
+            case 12:
+                return 28;
+            case 13:
+                return 7;
+            case 14:
+                return 8;
+            case 15:
+                return 12;
+            case 16:
+                return 23;
+            case 17:
+                return 29;
+            case 18:
+                return 30;
+            case 19:
+                return 5;
+            case 20:
+                return 3;
+            case 21:
+                return 4;
+            case 22:
+                return 32;
+            case 23:
+                return 33;
+            case 24:
+                return 18;
+            case 25:
+                return 34;
+            case 26:
+                return 35;
+            case 27:
+                return 36;
+            case 28:
+                return 37;
+            case 29:
+                return 19;
+            case 30:
+                return 38;
+            case 31:
+                return 39;
+            case 32:
+                return 40;
+            case 33:
+                return 41;
+            case 34:
+                return 42;
+            case 35:
+                return 43;
+            case 36:
+                return 44;
+            case 37:
+                return 45;
+            case 38:
+                return 46;
+            case 39:
+                return 47;
+            case 40:
+                return 48;
+            case 41:
+                return 49;
+            case 42:
+                return 50;
+            case 43:
+                return 9;
+            case 44:
+                return 51;
+            case 45:
+                return 52;
+            case 46:
+                return 53;
+            case 47:
+                return 54;
+            case 48:
+                return 55;
+            case 49:
+                return 56;
+            case 50:
+                return 57;
+            case 51:
+                return 58;
+            case 52:
+                return 59;
+            case 53:
+                return 60;
+            case 54:
+                return 61;
+            case 55:
+                return 20;
+            case 56:
+                return 62;
+            case 57:
+                return 63;
+            case 58:
+                return 64;
+            case 59:
+                return 65;
+            case 60:
+                return 66;
+            case 61:
+                return 67;
+            case 62:
+                return 68;
+            case 63:
+                return 69;
+            case 64:
+                return 70;
+            case 65:
+                return 71;
+            case 66:
+                return 72;
+            case 67:
+                return 73;
+            case 68:
+                return 74;
+            case 69:
+                return 75;
+            case 70:
+                return 76;
+            case 71:
+                return 22;
+            case 72:
+                return 77;
+            case 73:
+                return 78;
+            case 74:
+                return 79;
+            case 75:
+                return 80;
+            case 76:
+                return 81;
+            case 77:
+                return 82;
+            case 78:
+                return 83;
+            case 79:
+                return 84;
+            case 80:
+                return 85;
+            case 81:
+                return 86;
+            case 82:
+                return 87;
+            case 83:
+                return 88;
+            case 84:
+                return 89;
+            case 85:
+                return 90;
+            case 86:
+                return 91;
+            case 87:
+                return 92;
+            case 88:
+                return 93;
+            case 89:
+                return 94;
+            case 90:
+                return 95;
+            case 91:
+                return 96;
+            case 92:
+                return 6;
+            case 93:
+                return 97;
+            case 94:
+                return 98;
+            case 95:
+                return 115;
+            case 96:
+                return 99;
+            case 97:
+                return 100;
+            case 98:
+                return 101;
+            case 99:
+                return 102;
+            case 100:
+                return 103;
+            case 101:
+                return 104;
+            case 102:
+                return 105;
+            case 103:
+                return 106;
+            case 104:
+                return 107;
+            case 105:
+                return 108;
+            case 106:
+                return 109;
+            case 107:
+                return 110;
+            case 108:
+                return 111;
+            case 109:
+                return 112;
+            case 110:
+                return 113;
+            case 111:
+                return 114;
+            case 112:
+                return 116;
+            case 113:
+                return 127;
+            case 114:
+                return 128;
+            case 115:
+                return 129;
+            case 116:
+                return 130;
+            case 117:
+                return 131;
+            case 118:
+                return 132;
+            case 119:
+                return 133;
+            case 120:
+                return 134;
+            case 121:
+                return 135;
+            case 122:
+                return 136;
+            case 123:
+                return 137;
+            case 124:
+                return 138;
+            case 125:
+                return 139;
+            case 126:
+                return 140;
+            case 127:
+                return 141;
+            case 128:
+                return 142;
+            case 129:
+                return 143;
+            case 130:
+                return 144;
+            case 131:
+                return 145;
+            case 132:
+                return 146;
+            case 133:
+                return 147;
+            case 134:
+                return 148;
+            case 135:
+                return 149;
+            case 136:
+                return 150;
+            case 137:
+                return 151;
+            default:
+                return 0;
+        }
+    }
+
+    public static int sportTypeChangeToServiceType(int sportType) {
+        switch (sportType) {
+            case 1:
+                return 1;
+            case 2:
+                return 3;
+            case 3:
+                return 20;
+            case 4:
+                return 21;
+            case 5:
+                return 19;
+            case 6:
+                return 92;
+            case 7:
+                return 13;
+            case 8:
+                return 14;
+            case 9:
+                return 43;
+            case 10:
+                return 6;
+            case 11:
+                return 10;
+            case 12:
+                return 15;
+            case 13:
+                return 11;
+            case 14:
+                return 4;
+            case 15:
+                return 1;
+            case 16:
+                return 12;
+            case 17:
+                return 3;
+            case 18:
+                return 24;
+            case 19:
+                return 29;
+            case 20:
+                return 55;
+            case 21:
+                return 5;
+            case 22:
+                return 71;
+            case 23:
+                return 16;
+            case 24:
+                return 2;
+            case 25:
+                return 7;
+            case 26:
+                return 8;
+            case 27:
+                return 9;
+            case 28:
+                return 12;
+            case 29:
+                return 17;
+            case 30:
+                return 18;
+            case 31:
+                return 20;
+            case 32:
+                return 22;
+            case 33:
+                return 23;
+            case 34:
+                return 25;
+            case 35:
+                return 26;
+            case 36:
+                return 27;
+            case 37:
+                return 28;
+            case 38:
+                return 30;
+            case 39:
+                return 31;
+            case 40:
+                return 32;
+            case 41:
+                return 33;
+            case 42:
+                return 34;
+            case 43:
+                return 35;
+            case 44:
+                return 36;
+            case 45:
+                return 37;
+            case 46:
+                return 38;
+            case 47:
+                return 39;
+            case 48:
+                return 40;
+            case 49:
+                return 41;
+            case 50:
+                return 42;
+            case 51:
+                return 44;
+            case 52:
+                return 45;
+            case 53:
+                return 46;
+            case 54:
+                return 47;
+            case 55:
+                return 48;
+            case 56:
+                return 49;
+            case 57:
+                return 50;
+            case 58:
+                return 51;
+            case 59:
+                return 52;
+            case 60:
+                return 53;
+            case 61:
+                return 54;
+            case 62:
+                return 56;
+            case 63:
+                return 57;
+            case 64:
+                return 58;
+            case 65:
+                return 59;
+            case 66:
+                return 60;
+            case 67:
+                return 61;
+            case 68:
+                return 62;
+            case 69:
+                return 63;
+            case 70:
+                return 64;
+            case 71:
+                return 65;
+            case 72:
+                return 66;
+            case 73:
+                return 67;
+            case 74:
+                return 68;
+            case 75:
+                return 69;
+            case 76:
+                return 70;
+            case 77:
+                return 72;
+            case 78:
+                return 73;
+            case 79:
+                return 74;
+            case 80:
+                return 75;
+            case 81:
+                return 76;
+            case 82:
+                return 77;
+            case 83:
+                return 78;
+            case 84:
+                return 79;
+            case 85:
+                return 80;
+            case 86:
+                return 81;
+            case 87:
+                return 82;
+            case 88:
+                return 83;
+            case 89:
+                return 84;
+            case 90:
+                return 85;
+            case 91:
+                return 86;
+            case 92:
+                return 87;
+            case 93:
+                return 88;
+            case 94:
+                return 89;
+            case 95:
+                return 90;
+            case 96:
+                return 91;
+            case 97:
+                return 93;
+            case 98:
+                return 94;
+            case 99:
+                return 96;
+            case 100:
+                return 97;
+            case 101:
+                return 98;
+            case 102:
+                return 99;
+            case 103:
+                return 100;
+            case 104:
+                return 101;
+            case 105:
+                return 102;
+            case 106:
+                return 103;
+            case 107:
+                return 104;
+            case 108:
+                return 105;
+            case 109:
+                return 106;
+            case 110:
+                return 107;
+            case 111:
+                return 108;
+            case 112:
+                return 109;
+            case 113:
+                return 110;
+            case 114:
+                return 111;
+            case 115:
+                return 95;
+            case 116:
+                return 112;
+            default:
+                switch (sportType) {
+                    case 127:
+                        return 113;
+                    case 128:
+                        return 114;
+                    case 129:
+                        return 115;
+                    case 130:
+                        return 116;
+                    case 131:
+                        return 117;
+                    case 132:
+                        return 118;
+                    case 133:
+                        return 119;
+                    case 134:
+                        return 120;
+                    case 135:
+                        return 121;
+                    case 136:
+                        return 122;
+                    case 137:
+                        return 123;
+                    case 138:
+                        return 124;
+                    case 139:
+                        return 125;
+                    case 140:
+                        return 126;
+                    default:
+                        return 0;
+                }
+        }
+    }
+
+    public static float getMetricWeight(String userWeight) {
+        try {
+            String strSubstring = userWeight.substring(userWeight.length() - 2);
+            String strReplaceAll = userWeight.replaceAll(strSubstring, "").trim().replaceAll(StrPool.COMMA, ".");
+            if (StringUtils.equals("kg", strSubstring)) {
+                return Float.parseFloat(strReplaceAll);
+            }
+            return Double.valueOf(Double.parseDouble(strReplaceAll) / 2.20462262d).floatValue();
+        } catch (Exception unused) {
+            return 70.0f;
+        }
+    }
+
+    public static String getWeight(String userWeight) {
+        String strReplaceAll = SharedPreferencesUtil.getInstance().getLabelWeight().replaceAll(StrPool.COMMA, ".");
+        if (StringUtils.equals(userWeight.substring(userWeight.length() - 2), strReplaceAll)) {
+            return userWeight;
+        }
+        double d2 = Double.parseDouble(userWeight.substring(0, userWeight.length() - 2));
+        if (StringUtils.equals("kg", strReplaceAll)) {
+            return new BigDecimal(Math.round((d2 / 2.20462262d) * 10.0d) / 10.0d).setScale(1, 4).floatValue() + strReplaceAll;
+        }
+        return new BigDecimal(Math.round((d2 * 2.20462262d) * 10.0d) / 10.0d).setScale(1, 4).floatValue() + strReplaceAll;
+    }
+
+    public static Uri getUriFromDrawableResId(Context context, int drawableResId) {
+        return Uri.parse("android.resource://" + context.getResources().getResourcePackageName(drawableResId) + "/" + context.getResources().getResourceTypeName(drawableResId) + "/" + context.getResources().getResourceEntryName(drawableResId));
+    }
+
+    public static Uri getImageContentUri(Context context, File imageFile) {
+        String absolutePath = imageFile.getAbsolutePath();
+        Cursor cursorQuery = context.getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, new String[]{"_id"}, "_data=? ", new String[]{absolutePath}, null);
+        if (cursorQuery != null && cursorQuery.moveToFirst()) {
+            return Uri.withAppendedPath(Uri.parse("content://media/external/images/media"), "" + cursorQuery.getInt(cursorQuery.getColumnIndex("_id")));
+        }
+        if (!imageFile.exists()) {
+            return null;
+        }
+        ContentValues contentValues = new ContentValues();
+        contentValues.put("_data", absolutePath);
+        return context.getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues);
+    }
+
+    public static int booleanArrayToStr(boolean[] booleanArray) {
+        int iPow = 0;
+        for (int i2 = 7; i2 >= 0; i2--) {
+            if (booleanArray[i2]) {
+                iPow = (int) (((double) iPow) + Math.pow(2.0d, 7 - i2));
+            }
+        }
+        return iPow;
+    }
+
+    public static int getLanguageType() {
+        String language = Locale.getDefault().getLanguage();
+        String country = Locale.getDefault().getCountry();
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_EN, language)) {
+            return 0;
+        }
+        if (StringUtils.equals("zh", language)) {
+            if (StringUtils.equals(e.f2814e, country)) {
+                return 1;
+            }
+            StringUtils.equals("TW", country);
+            return 2;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_JA, language)) {
+            return 3;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_FR, language)) {
+            return 4;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DE, language)) {
+            return 5;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_IT, language)) {
+            return 6;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_ES, language)) {
+            return 7;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_RU, language)) {
+            return 8;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PT, language)) {
+            return 9;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_MS, language)) {
+            return 10;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_KO, language)) {
+            return 11;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PL, language)) {
+            return 12;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TH, language)) {
+            return 13;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_BG, language)) {
+            return 15;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_HU, language)) {
+            return 16;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TR, language)) {
+            return 17;
+        }
+        if (StringUtils.equals("strings", language)) {
+            return 18;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SK, language)) {
+            return 19;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DA, language)) {
+            return 20;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_NB, language)) {
+            return 21;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SV, language)) {
+            return 22;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TL, language)) {
+            return 23;
+        }
+        return StringUtils.equals("uk", language) ? 24 : 0;
+    }
+
+    public static ELanguage getVPLanguageType() {
+        String language = Locale.getDefault().getLanguage();
+        String country = Locale.getDefault().getCountry();
+        ELanguage eLanguage = ELanguage.ENGLISH;
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_EN, language)) {
+            return ELanguage.ENGLISH;
+        }
+        if (StringUtils.equals("zh", language)) {
+            if (StringUtils.equals(e.f2814e, country)) {
+                return ELanguage.CHINA;
+            }
+            if (StringUtils.equals("TW", country)) {
+                return ELanguage.CHINA_TRADITIONAL;
+            }
+            return ELanguage.CHINA_TRADITIONAL;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_JA, language)) {
+            return ELanguage.JAPAN;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_FR, language)) {
+            return ELanguage.FRENCH;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DE, language)) {
+            return ELanguage.DEUTSCH;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_IT, language)) {
+            return ELanguage.ITALIA;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_ES, language)) {
+            return ELanguage.SPANISH;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_RU, language)) {
+            return ELanguage.RUSSIA;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PT, language)) {
+            return ELanguage.PORTUGUESA;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_KO, language)) {
+            return ELanguage.KOREA;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PL, language)) {
+            return ELanguage.POLISH;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TH, language)) {
+            return ELanguage.THAI;
+        }
+        if (!StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_BG, language)) {
+            if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_HU, language)) {
+                return ELanguage.HUNGARY;
+            }
+            if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TR, language)) {
+                return ELanguage.TURKISH;
+            }
+            if (!StringUtils.equals("strings", language)) {
+                if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SK, language)) {
+                    return ELanguage.SLOVAK;
+                }
+                if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DA, language)) {
+                    return ELanguage.DANISH;
+                }
+                if (!StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_NB, language)) {
+                    if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SV, language)) {
+                        return ELanguage.SWEDISH;
+                    }
+                    if (!StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TL, language) && StringUtils.equals("uk", language)) {
+                        return ELanguage.UKRAINE;
+                    }
+                }
+            }
+        }
+        return eLanguage;
+    }
+
+    public static int getWkLanguageType() {
+        String language = Locale.getDefault().getLanguage();
+        String country = Locale.getDefault().getCountry();
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_EN, language)) {
+            return 1;
+        }
+        if (StringUtils.equals("zh", language)) {
+            if (StringUtils.equals(e.f2814e, country)) {
+                return 0;
+            }
+            StringUtils.equals("TW", country);
+            return 7;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_JA, language)) {
+            return 6;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_FR, language)) {
+            return 13;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DE, language)) {
+            return 8;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_IT, language)) {
+            return 2;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_ES, language)) {
+            return 3;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_RU, language)) {
+            return 5;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PT, language)) {
+            return 4;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_KO, language)) {
+            return 9;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PL, language)) {
+            return 14;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TH, language)) {
+            return 10;
+        }
+        if (!StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_BG, language) && !StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_HU, language)) {
+            if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TR, language)) {
+                return 12;
+            }
+            if (!StringUtils.equals("strings", language) && !StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SK, language)) {
+                if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DA, language)) {
+                    return 25;
+                }
+                if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_NB, language)) {
+                    return 27;
+                }
+                if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SV, language)) {
+                    return 26;
+                }
+                if (!StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TL, language) && StringUtils.equals("uk", language)) {
+                    return 29;
+                }
+            }
+        }
+        return 1;
+    }
+
+    public static CoolLanguageType getCoolHotLanguageType() {
+        String language = Locale.getDefault().getLanguage();
+        String country = Locale.getDefault().getCountry();
+        CoolLanguageType coolLanguageType = CoolLanguageType.ENGLISH;
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_EN, language)) {
+            return CoolLanguageType.ENGLISH;
+        }
+        if (StringUtils.equals("zh", language)) {
+            if (StringUtils.equals(e.f2814e, country)) {
+                return CoolLanguageType.SIMPLIFIED_CHINESE;
+            }
+            return CoolLanguageType.TRADITIONAL_CHINESE;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_JA, language)) {
+            return CoolLanguageType.JAPAN;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_FR, language)) {
+            return CoolLanguageType.FRANCE;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DE, language)) {
+            return CoolLanguageType.GERMANY;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_IT, language)) {
+            return CoolLanguageType.ITALY;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_ES, language)) {
+            return CoolLanguageType.SPAIN;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_RU, language)) {
+            return CoolLanguageType.RUSSIA;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PT, language)) {
+            return CoolLanguageType.PORTUGAL;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_KO, language)) {
+            return CoolLanguageType.KOREA;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PL, language)) {
+            return CoolLanguageType.POLAND;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TH, language)) {
+            return CoolLanguageType.THAILAND;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_BG, language)) {
+            return CoolLanguageType.BULGARIA;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_HU, language)) {
+            return CoolLanguageType.HUNGARY;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TR, language)) {
+            return CoolLanguageType.TURKEY;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SK, language)) {
+            return CoolLanguageType.SLOVAKIA;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DA, language)) {
+            return CoolLanguageType.DENMARK;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_NB, language)) {
+            return CoolLanguageType.NORWAY;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SV, language)) {
+            return CoolLanguageType.SWEDEN;
+        }
+        return StringUtils.equals("uk", language) ? CoolLanguageType.UKRAINE : coolLanguageType;
+    }
+
+    public static int getFissionLanguageType() {
+        String language = Locale.getDefault().getLanguage();
+        String country = Locale.getDefault().getCountry();
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_EN, language)) {
+            return 1;
+        }
+        if (StringUtils.equals("zh", language)) {
+            if (StringUtils.equals(e.f2814e, country)) {
+                return 0;
+            }
+            StringUtils.equals("TW", country);
+            return 11;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_JA, language)) {
+            return 2;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_FR, language)) {
+            return 3;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DE, language)) {
+            return 4;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_IT, language)) {
+            return 6;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_ES, language)) {
+            return 5;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_RU, language)) {
+            return 8;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PT, language)) {
+            return 7;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_AR, language)) {
+            return 12;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_KO, language)) {
+            return 15;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_PL, language)) {
+            return 10;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TH, language)) {
+            return 17;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_CS, language)) {
+            return 9;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_VI, language)) {
+            return 14;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_TR, language)) {
+            return 13;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_IW, language)) {
+            return 16;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_IN, language)) {
+            return 18;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_NL, language)) {
+            return 19;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_EL, language)) {
+            return 20;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SV, language)) {
+            return 21;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_RO, language)) {
+            return 22;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_BN, language)) {
+            return 24;
+        }
+        if (StringUtils.equals("ur", language)) {
+            return 25;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_FA, language)) {
+            return 26;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_NE, language)) {
+            return 27;
+        }
+        if (StringUtils.equals("uk", language)) {
+            return 28;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_MS, language)) {
+            return 29;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_SK, language)) {
+            return 30;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_MY, language)) {
+            return 31;
+        }
+        if (StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_DA, language)) {
+            return 32;
+        }
+        return StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_HI, language) ? 23 : 1;
+    }
+
+    public static byte[] getBytes(String filePath) {
+        byte[] bArr = null;
+        try {
+            FileInputStream fileInputStream = new FileInputStream(new File(filePath));
+            bArr = new byte[fileInputStream.available()];
+            fileInputStream.read(bArr);
+            fileInputStream.close();
+            return bArr;
+        } catch (IOException e2) {
+            e2.printStackTrace();
+            return bArr;
+        }
+    }
+
+    public static byte[] getAssetBytes(Context context, String fileName) {
+        byte[] bArr = null;
+        try {
+            InputStream inputStreamOpen = context.getAssets().open(fileName);
+            bArr = new byte[inputStreamOpen.available()];
+            inputStreamOpen.read(bArr);
+            inputStreamOpen.close();
+            return bArr;
+        } catch (IOException e2) {
+            e2.printStackTrace();
+            return bArr;
+        }
+    }
+
+    public static boolean isMobile(String mobile) {
+        return Pattern.matches(REGEX_MOBILE, mobile);
+    }
+
+    public static boolean isEmail(String email) {
+        return Pattern.matches(REGEX_EMAIL, email);
+    }
+
+    public static boolean isPassword(String password) {
+        return Pattern.matches(REGEX_PASSWORD, password);
+    }
+
+    public static Integer getUTESportId(Integer sportType) {
+        switch (sportType.intValue()) {
+            case 1:
+                return 1;
+            case 2:
+                return 26;
+            case 3:
+                return 2;
+            case 4:
+                return 27;
+            case 5:
+                return 28;
+            case 6:
+                return 11;
+            case 7:
+                return 29;
+            case 8:
+                return 30;
+            case 9:
+                return 16;
+            case 10:
+                return 6;
+            case 11:
+                return 5;
+            case 12:
+                return 18;
+            case 13:
+                return 31;
+            case 14:
+                return 19;
+            case 15:
+                return 14;
+            case 16:
+                return 32;
+            case 17:
+                return 33;
+            case 18:
+                return 34;
+            case 19:
+                return 10;
+            case 20:
+                return 35;
+            case 21:
+                return 8;
+            case 22:
+                return 36;
+            case 23:
+                return 37;
+            case 24:
+                return 25;
+            case 25:
+                return 22;
+            case 26:
+                return 38;
+            case 27:
+                return 39;
+            case 28:
+                return 40;
+            case 29:
+                return 41;
+            case 30:
+                return 42;
+            case 31:
+                return 9;
+            case 32:
+                return 7;
+            case 33:
+                return 17;
+            case 34:
+                return 44;
+            case 35:
+                return 45;
+            case 36:
+                return 46;
+            case 37:
+                return 47;
+            case 38:
+                return 48;
+            case 39:
+                return 49;
+            case 40:
+                return 50;
+            case 41:
+                return 51;
+            case 42:
+                return 52;
+            case 43:
+                return 3;
+            case 44:
+                return 53;
+            case 45:
+                return 54;
+            case 46:
+                return 55;
+            case 47:
+                return 56;
+            case 48:
+                return 57;
+            case 49:
+                return 58;
+            case 50:
+                return 59;
+            case 51:
+                return 60;
+            case 52:
+                return 61;
+            case 53:
+                return 62;
+            case 54:
+                return 63;
+            case 55:
+                return 12;
+            case 56:
+                return 64;
+            case 57:
+                return 65;
+            case 58:
+                return 66;
+            case 59:
+                return 0;
+            case 60:
+                return 68;
+            case 61:
+                return 69;
+            case 62:
+                return 70;
+            case 63:
+                return 71;
+            case 64:
+                return 72;
+            case 65:
+                return 73;
+            case 66:
+                return 15;
+            case 67:
+                return 75;
+            case 68:
+                return 76;
+            case 69:
+                return 77;
+            case 70:
+                return 78;
+            case 71:
+                return 13;
+            case 72:
+                return 79;
+            case 73:
+                return 80;
+            case 74:
+                return 81;
+            case 75:
+                return 82;
+            case 76:
+                return 83;
+            case 77:
+                return 84;
+            case 78:
+                return 85;
+            case 79:
+                return 86;
+            case 80:
+                return 87;
+            case 81:
+                return 88;
+            case 82:
+                return 89;
+            case 83:
+                return 90;
+            case 84:
+                return 91;
+            case 85:
+                return 92;
+            case 86:
+                return 93;
+            case 87:
+                return 94;
+            case 88:
+                return 95;
+            case 89:
+                return 96;
+            case 90:
+                return 20;
+            case 91:
+                return 97;
+            case 92:
+                return 4;
+            case 93:
+                return 21;
+            case 94:
+                return 23;
+            case 95:
+                return 98;
+            case 96:
+                return 99;
+            case 97:
+                return 100;
+            case 98:
+                return 101;
+            case 99:
+                return 102;
+            case 100:
+                return 103;
+            case 101:
+                return 104;
+            case 102:
+                return 105;
+            case 103:
+                return 106;
+            case 104:
+                return 107;
+            case 105:
+                return 108;
+            case 106:
+                return 109;
+            case 107:
+                return 110;
+            case 108:
+                return 111;
+            case 109:
+                return 112;
+            case 110:
+                return 113;
+            case 111:
+                return 114;
+            case 112:
+                return 115;
+            default:
+                return 1;
+        }
+    }
+
+    public static Integer getSportId(Integer sportType) {
+        int i2 = 72;
+        switch (sportType.intValue()) {
+            case 1:
+            case 24:
+            default:
+                i2 = 1;
+                break;
+            case 2:
+                i2 = 2;
+                break;
+            case 3:
+                i2 = 9;
+                break;
+            case 4:
+                i2 = 6;
+                break;
+            case 5:
+                i2 = 13;
+                break;
+            case 6:
+                i2 = 11;
+                break;
+            case 7:
+                i2 = 40;
+                break;
+            case 8:
+                i2 = 4;
+                break;
+            case 9:
+            case 43:
+                i2 = 39;
+                break;
+            case 10:
+                i2 = 5;
+                break;
+            case 11:
+                i2 = 10;
+                break;
+            case 12:
+                i2 = 20;
+                break;
+            case 13:
+                i2 = 22;
+                break;
+            case 14:
+                i2 = 12;
+                break;
+            case 15:
+            case 74:
+                break;
+            case 16:
+                i2 = 27;
+                break;
+            case 17:
+                i2 = 41;
+                break;
+            case 18:
+                i2 = 16;
+                break;
+            case 19:
+                i2 = 8;
+                break;
+            case 20:
+                i2 = 95;
+                break;
+            case 21:
+                i2 = 97;
+                break;
+            case 22:
+                i2 = 34;
+                break;
+            case 23:
+                i2 = 98;
+                break;
+            case 25:
+                i2 = 18;
+                break;
+            case 26:
+                i2 = 24;
+                break;
+            case 27:
+                i2 = 14;
+                break;
+            case 28:
+                i2 = 21;
+                break;
+            case 29:
+                i2 = 25;
+                break;
+            case 30:
+                i2 = 26;
+                break;
+            case 31:
+                i2 = 7;
+                break;
+            case 32:
+                i2 = 23;
+                break;
+            case 33:
+                i2 = 29;
+                break;
+            case 34:
+                i2 = 30;
+                break;
+            case 35:
+                i2 = 31;
+                break;
+            case 36:
+                i2 = 32;
+                break;
+            case 37:
+                i2 = 33;
+                break;
+            case 38:
+                i2 = 35;
+                break;
+            case 39:
+                i2 = 36;
+                break;
+            case 40:
+                i2 = 37;
+                break;
+            case 41:
+                i2 = 19;
+                break;
+            case 42:
+                i2 = 38;
+                break;
+            case 44:
+                i2 = 42;
+                break;
+            case 45:
+                i2 = 43;
+                break;
+            case 46:
+                i2 = 44;
+                break;
+            case 47:
+                i2 = 45;
+                break;
+            case 48:
+                i2 = 46;
+                break;
+            case 49:
+                i2 = 47;
+                break;
+            case 50:
+                i2 = 48;
+                break;
+            case 51:
+                i2 = 49;
+                break;
+            case 52:
+                i2 = 50;
+                break;
+            case 53:
+                i2 = 51;
+                break;
+            case 54:
+                i2 = 52;
+                break;
+            case 55:
+                i2 = 53;
+                break;
+            case 56:
+                i2 = 54;
+                break;
+            case 57:
+                i2 = 55;
+                break;
+            case 58:
+                i2 = 56;
+                break;
+            case 59:
+                i2 = 57;
+                break;
+            case 60:
+                i2 = 58;
+                break;
+            case 61:
+                i2 = 59;
+                break;
+            case 62:
+                i2 = 60;
+                break;
+            case 63:
+                i2 = 61;
+                break;
+            case 64:
+                i2 = 62;
+                break;
+            case 65:
+                i2 = 63;
+                break;
+            case 66:
+                i2 = 64;
+                break;
+            case 67:
+                i2 = 65;
+                break;
+            case 68:
+                i2 = 66;
+                break;
+            case 69:
+                i2 = 67;
+                break;
+            case 70:
+                i2 = 68;
+                break;
+            case 71:
+                i2 = 69;
+                break;
+            case 72:
+                i2 = 70;
+                break;
+            case 73:
+                i2 = 71;
+                break;
+            case 75:
+                i2 = 73;
+                break;
+            case 76:
+                i2 = 74;
+                break;
+            case 77:
+                i2 = 75;
+                break;
+            case 78:
+                i2 = 76;
+                break;
+            case 79:
+                i2 = 77;
+                break;
+            case 80:
+                i2 = 78;
+                break;
+            case 81:
+                i2 = 79;
+                break;
+            case 82:
+                i2 = 80;
+                break;
+            case 83:
+                i2 = 81;
+                break;
+            case 84:
+                i2 = 82;
+                break;
+            case 85:
+                i2 = 83;
+                break;
+            case 86:
+                i2 = 84;
+                break;
+            case 87:
+                i2 = 85;
+                break;
+            case 88:
+                i2 = 86;
+                break;
+            case 89:
+                i2 = 87;
+                break;
+            case 90:
+                i2 = 88;
+                break;
+            case 91:
+                i2 = 89;
+                break;
+            case 92:
+                i2 = 90;
+                break;
+            case 93:
+                i2 = 91;
+                break;
+            case 94:
+                i2 = 92;
+                break;
+            case 95:
+                i2 = 93;
+                break;
+            case 96:
+                i2 = 94;
+                break;
+            case 97:
+                i2 = 96;
+                break;
+            case 98:
+                i2 = 115;
+                break;
+            case 99:
+                i2 = 99;
+                break;
+            case 100:
+                i2 = 100;
+                break;
+            case 101:
+                i2 = 101;
+                break;
+            case 102:
+                i2 = 102;
+                break;
+            case 103:
+                i2 = 103;
+                break;
+            case 104:
+                i2 = 104;
+                break;
+            case 105:
+                i2 = 105;
+                break;
+            case 106:
+                i2 = 106;
+                break;
+            case 107:
+                i2 = 107;
+                break;
+            case 108:
+                i2 = 108;
+                break;
+            case 109:
+                i2 = 109;
+                break;
+            case 110:
+                i2 = 110;
+                break;
+            case 111:
+                i2 = 111;
+                break;
+            case 112:
+                i2 = 112;
+                break;
+            case 113:
+                i2 = 113;
+                break;
+            case 114:
+                i2 = 114;
+                break;
+            case 115:
+                i2 = 116;
+                break;
+        }
+        return Integer.valueOf(i2);
+    }
+
+    public static Integer getVpSportId(Integer sportType) {
+        int iIntValue = sportType.intValue();
+        if (iIntValue == 1) {
+            return 15;
+        }
+        if (iIntValue == 2) {
+            return 31;
+        }
+        if (iIntValue == 3) {
+            return 14;
+        }
+        if (iIntValue == 4) {
+            return 24;
+        }
+        if (iIntValue == 5) {
+            return 39;
+        }
+        if (iIntValue == 6) {
+            return 97;
+        }
+        if (iIntValue != 7) {
+            if (iIntValue == 27) {
+                return 30;
+            }
+            if (iIntValue == 28) {
+                return 80;
+            }
+            if (iIntValue == 32) {
+                return 96;
+            }
+            if (iIntValue == 33) {
+                return 111;
+            }
+            if (iIntValue == 76) {
+                return 60;
+            }
+            if (iIntValue != 77) {
+                switch (iIntValue) {
+                    case 7:
+                        break;
+                    case 8:
+                        return 28;
+                    case 9:
+                        return 7;
+                    case 10:
+                        return 19;
+                    case 11:
+                        return 4;
+                    case 12:
+                        return 6;
+                    case 13:
+                        return 95;
+                    case 14:
+                        return 33;
+                    case 15:
+                        return 9;
+                    case 16:
+                        return 8;
+                    case 17:
+                        return 11;
+                    case 18:
+                        return 5;
+                    case 19:
+                        return 22;
+                    case 20:
+                        return 10;
+                    case 21:
+                        return 13;
+                    case 22:
+                        return 40;
+                    case 24:
+                        return 80;
+                    case 95:
+                        return 57;
+                    case 96:
+                        return 55;
+                    case 98:
+                        return 54;
+                    case 103:
+                        return 74;
+                    case 107:
+                        return 86;
+                    case 108:
+                        return 59;
+                    case 109:
+                        return 23;
+                    case 111:
+                        return 99;
+                    case 112:
+                        return 36;
+                    case 113:
+                        return 44;
+                    case 114:
+                        return 56;
+                    case 117:
+                        return 87;
+                    case 118:
+                        return 137;
+                    case 119:
+                        return 140;
+                    case 120:
+                        return 88;
+                    case 121:
+                        return 63;
+                    case 123:
+                        return 12;
+                    case 129:
+                        return 29;
+                    case 136:
+                        return 138;
+                    case 140:
+                        return 132;
+                    case 143:
+                        return 66;
+                    case 144:
+                        return 75;
+                    case 153:
+                        return 92;
+                    case 154:
+                        return 71;
+                    case 155:
+                        return 93;
+                    case 156:
+                        return 127;
+                    case 157:
+                        return 130;
+                    case 160:
+                        return 38;
+                    case ICallbackStatus.ECG_TEST_RESULTS /* 170 */:
+                        return 51;
+                    case 172:
+                        return 60;
+                    case ICallbackStatus.SEND_MUSIC_SONG_INFORMATION_OK /* 186 */:
+                        return 112;
+                    case ICallbackStatus.SEND_MUSIC_SONG_INFORMATION_CRC_FAIL /* 187 */:
+                        return 114;
+                    default:
+                        switch (iIntValue) {
+                            case 36:
+                                return 80;
+                            case 37:
+                                return 24;
+                            case 38:
+                                return 76;
+                            case 39:
+                                return 34;
+                            case 40:
+                                return 34;
+                            case 41:
+                                return 89;
+                            case 42:
+                                return 90;
+                            case 43:
+                                return 100;
+                            case 44:
+                                return 42;
+                            case 45:
+                                return 116;
+                            case 46:
+                                return 109;
+                            case 47:
+                                return 136;
+                            case 48:
+                                return 72;
+                            case 49:
+                                return 61;
+                            default:
+                                switch (iIntValue) {
+                                    case 51:
+                                        return 55;
+                                    case 52:
+                                        return 9;
+                                    case 53:
+                                        return 67;
+                                    case 54:
+                                        return 62;
+                                    case 55:
+                                        return 128;
+                                    default:
+                                        switch (iIntValue) {
+                                            case 58:
+                                                return 74;
+                                            case 59:
+                                                return 64;
+                                            case 60:
+                                                return 35;
+                                            default:
+                                                switch (iIntValue) {
+                                                    case 62:
+                                                        return 3;
+                                                    case 63:
+                                                        return 97;
+                                                    case 64:
+                                                        return 32;
+                                                    default:
+                                                        switch (iIntValue) {
+                                                            case 69:
+                                                                return 70;
+                                                            case 70:
+                                                                return 65;
+                                                            case 71:
+                                                                return 101;
+                                                            case 72:
+                                                                return 86;
+                                                            case 73:
+                                                                return 104;
+                                                            default:
+                                                                switch (iIntValue) {
+                                                                    case 79:
+                                                                        return 53;
+                                                                    case 80:
+                                                                        return 46;
+                                                                    case 81:
+                                                                        return 81;
+                                                                    case 82:
+                                                                        return 82;
+                                                                    case 83:
+                                                                        return 83;
+                                                                    case 84:
+                                                                        return 21;
+                                                                    case 85:
+                                                                        return 25;
+                                                                    case 86:
+                                                                        return 78;
+                                                                    case 87:
+                                                                        return 52;
+                                                                    case 88:
+                                                                        return 18;
+                                                                    case 89:
+                                                                        return 47;
+                                                                    default:
+                                                                        return 1;
+                                                                }
+                                                        }
+                                                }
+                                        }
+                                }
+                        }
+                }
+            } else {
+                return 133;
+            }
+        }
+        return 17;
+    }
+
+    public static Integer getDWSportId(Integer sportType) {
+        switch (sportType.intValue()) {
+            case 1:
+                return 152;
+            case 2:
+                return 2;
+            case 3:
+                return 16;
+            case 4:
+                return 14;
+            case 5:
+                return 1;
+            case 6:
+                return 6;
+            case 7:
+                return 3;
+            case 8:
+                return 21;
+            case 9:
+                return 8;
+            case 10:
+                return 13;
+            case 11:
+                return 5;
+            case 12:
+                return 9;
+            case 13:
+                return 18;
+            case 14:
+                return 10;
+            case 15:
+                return 4;
+            case 16:
+                return 11;
+            case 17:
+                return 62;
+            case 18:
+                return 144;
+            case 19:
+                return 41;
+            case 20:
+                return 136;
+            case 21:
+                return 92;
+            case 22:
+                return 60;
+            case 23:
+                return 25;
+            case 24:
+                return 152;
+            case 25:
+                return 95;
+            case 26:
+                return 33;
+            case 27:
+                return 128;
+            case 28:
+                return 7;
+            case 29:
+                return 32;
+            case 30:
+                return 81;
+            case 31:
+                return 47;
+            case 32:
+                return 29;
+            case 33:
+                return 152;
+            case 34:
+                return 3;
+            case 35:
+                return 98;
+            case 36:
+                return 20;
+            case 37:
+                return 12;
+            case 38:
+                return 73;
+            case 39:
+                return 27;
+            case 40:
+                return 22;
+            case 41:
+                return 19;
+            case 42:
+                return 133;
+            case 43:
+                return 111;
+            case 44:
+                return 39;
+            case 45:
+                return 104;
+            case 46:
+                return 101;
+            case 47:
+                return 152;
+            case 48:
+                return 26;
+            case 49:
+                return 46;
+            case 50:
+                return 70;
+            case 51:
+                return 34;
+            case 52:
+                return 52;
+            case 53:
+                return 21;
+            case 54:
+                return 43;
+            case 55:
+                return 54;
+            case 56:
+            case 57:
+            case 58:
+                return 152;
+            case 59:
+                return 55;
+            case 60:
+                return 152;
+            case 61:
+                return 57;
+            case 62:
+            case 63:
+                return 152;
+            case 64:
+                return 30;
+            case 65:
+                return 86;
+            case 66:
+                return 36;
+            case 67:
+                return 44;
+            case 68:
+                return 56;
+            case 69:
+                return 87;
+            case 70:
+                return 152;
+            case 71:
+                return 51;
+            case 72:
+            case 73:
+                return 152;
+            case 74:
+                return 72;
+            case 75:
+                return 152;
+            case 76:
+                return 35;
+            case 77:
+                return 147;
+            case 78:
+                return 106;
+            case 79:
+                return 151;
+            case 80:
+                return 75;
+            case 81:
+                return 66;
+            case 82:
+                return 75;
+            case 83:
+                return 33;
+            case 84:
+            case 85:
+            case 86:
+            case 87:
+                return 152;
+            case 88:
+                return 79;
+            case 89:
+                return 64;
+            case 90:
+                return 141;
+            case 91:
+                return 143;
+            case 92:
+                return 71;
+            case 93:
+                return 93;
+            case 94:
+                return 127;
+            case 95:
+                return 130;
+            case 96:
+            case 97:
+            case 98:
+            case 99:
+            case 100:
+                return 152;
+            case 101:
+                return 113;
+            case 102:
+            case 103:
+            case 104:
+            case 105:
+            case 106:
+            case 107:
+            case 108:
+            case 109:
+                return 152;
+            case 110:
+                return 46;
+            case 111:
+                return 60;
+            case 112:
+            case 113:
+            case 114:
+                return 152;
+            case 115:
+                return 114;
+            case 116:
+                return 105;
+            case 117:
+                return 152;
+            case 118:
+                return 74;
+            case 119:
+            case 120:
+            case 121:
+                return 152;
+            case 122:
+                return 23;
+            case 123:
+                return 152;
+            case 124:
+                return 150;
+            case 125:
+            default:
+                return 152;
+        }
+    }
+
+    public static String toUtf8(String str) {
+        try {
+            return new String(str.getBytes("UTF-8"), "UTF-8");
+        } catch (UnsupportedEncodingException e2) {
+            e2.printStackTrace();
+            return null;
+        }
+    }
+
+    public static boolean isFastClick(long intervalsTime) {
+        long jCurrentTimeMillis = System.currentTimeMillis();
+        boolean z = jCurrentTimeMillis - lastClickTime >= intervalsTime;
+        lastClickTime = jCurrentTimeMillis;
+        return z;
+    }
+
+    public static boolean isUS() {
+        return StringUtils.equals(BandLanguageUtil.PHONE_LOCALE_EN, Locale.getDefault().getLanguage()) && StringUtils.equals("US", Locale.getDefault().getCountry());
+    }
+
+    public static Bitmap getAssetBitmap(Context context, String fileName) {
+        try {
+            return BitmapFactory.decodeStream(context.getAssets().open(ASSETS_CUSTOM_DIAL_DIR + fileName));
+        } catch (IOException e2) {
+            e2.printStackTrace();
+            return null;
+        }
+    }
+
+    public static String getAssetFileDir(Context context, String fileName) {
+        return getAssetFileDir(context, fileName, ASSETS_CUSTOM_MAP_DIR);
+    }
+
+    public static String getAssetFileDir(Context context, String fileName, String dirName) {
+        try {
+            File cacheDir = context.getCacheDir();
+            if (!cacheDir.exists()) {
+                cacheDir.mkdirs();
+            }
+            File file = new File(cacheDir, dirName + fileName);
+            if (!file.exists()) {
+                file.createNewFile();
+            }
+            InputStream inputStreamOpen = context.getAssets().open(fileName);
+            FileOutputStream fileOutputStream = new FileOutputStream(file);
+            byte[] bArr = new byte[1024];
+            while (true) {
+                int i2 = inputStreamOpen.read(bArr);
+                if (i2 != -1) {
+                    fileOutputStream.write(bArr, 0, i2);
+                } else {
+                    fileOutputStream.flush();
+                    inputStreamOpen.close();
+                    fileOutputStream.close();
+                    return file.getPath();
+                }
+            }
+        } catch (IOException e2) {
+            e2.printStackTrace();
+            return "";
+        }
+    }
+
+    public static Bitmap changeBitmapSize(Bitmap bitmap, int width, int height) {
+        int width2 = bitmap.getWidth();
+        int height2 = bitmap.getHeight();
+        Matrix matrix = new Matrix();
+        matrix.postScale(width / width2, height / height2);
+        return Bitmap.createBitmap(bitmap, 0, 0, width2, height2, matrix, false);
+    }
+
+    public static int[] toHexEncoding(int color) {
+        return new int[]{(16711680 & color) >> 16, (65280 & color) >> 8, color & 255};
+    }
+
+    public static Bitmap toRoundBitmap(Bitmap bitmap) {
+        float f2;
+        float f3;
+        float f4;
+        float f5;
+        try {
+            int width = bitmap.getWidth();
+            int height = bitmap.getHeight();
+            if (width <= height) {
+                f5 = width / 2;
+                f4 = width;
+                f2 = 0.0f;
+                f3 = f4;
+            } else {
+                f2 = (width - height) / 2;
+                f3 = height;
+                f4 = width - f2;
+                width = height;
+                f5 = height / 2;
+            }
+            Bitmap bitmapCreateBitmap = Bitmap.createBitmap(width, width, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmapCreateBitmap);
+            Paint paint = new Paint();
+            Rect rect = new Rect((int) f2, (int) 0.0f, (int) f4, (int) f3);
+            Rect rect2 = new Rect((int) 0.0f, (int) 0.0f, (int) f3, (int) f3);
+            RectF rectF = new RectF(rect2);
+            paint.setAntiAlias(true);
+            canvas.drawARGB(0, 0, 0, 0);
+            paint.setColor(-12434878);
+            canvas.drawRoundRect(rectF, f5, f5, paint);
+            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
+            canvas.drawBitmap(bitmap, rect, rect2, paint);
+            return bitmapCreateBitmap;
+        } catch (Exception unused) {
+            return null;
+        }
+    }
+
+    public static void findPhone() {
+        if (mMediaPlayer == null) {
+            MediaPlayer mediaPlayerCreate = MediaPlayer.create(LinWearApplication.getInstance(), R.raw.find_phone);
+            mMediaPlayer = mediaPlayerCreate;
+            mediaPlayerCreate.setLooping(true);
+            mVibrator = (Vibrator) LinWearApplication.getInstance().getSystemService("vibrator");
+            pattern = new long[]{200, 2000, 2000, 200, 200, 200};
+        }
+        if (mAudioManager == null) {
+            mAudioManager = (AudioManager) LinWearApplication.getInstance().getSystemService("audio");
+        }
+        if (mMediaPlayer.isPlaying()) {
+            return;
+        }
+        mOriginalVolume = mAudioManager.getStreamVolume(3);
+        int streamMaxVolume = mAudioManager.getStreamMaxVolume(3);
+        if (mOriginalVolume != streamMaxVolume) {
+            mAudioManager.setStreamVolume(3, streamMaxVolume, 0);
+        }
+        mMediaPlayer.start();
+        mFindDisposable = Flowable.timer(6000L, TimeUnit.MILLISECONDS).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.utils.LinWearUtil$$ExternalSyntheticLambda4
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                LinWearUtil.lambda$findPhone$0((Long) obj);
+            }
+        }, new Consumer() { // from class: com.lw.commonsdk.utils.LinWearUtil$$ExternalSyntheticLambda5
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                LinWearUtil.lambda$findPhone$1((Throwable) obj);
+            }
+        });
+        mVibrator.vibrate(pattern, 0);
+    }
+
+    static /* synthetic */ void lambda$findPhone$0(Long l) throws Exception {
+        mMediaPlayer.stop();
+        mMediaPlayer.release();
+        mMediaPlayer = null;
+        mVibrator.cancel();
+        mFindDisposable.dispose();
+        mAudioManager.setStreamVolume(3, mOriginalVolume, 0);
+        mOriginalVolume = -1;
+    }
+
+    public static void cancelFindPhone() {
+        try {
+            MediaPlayer mediaPlayer = mMediaPlayer;
+            if (mediaPlayer == null || mVibrator == null || mFindDisposable == null || mOriginalVolume == -1) {
+                return;
+            }
+            mediaPlayer.stop();
+            mMediaPlayer.release();
+            mMediaPlayer = null;
+            mVibrator.cancel();
+            mFindDisposable.dispose();
+            mAudioManager.setStreamVolume(3, mOriginalVolume, 0);
+            mOriginalVolume = -1;
+        } catch (Exception e2) {
+            LogUtils.d("取消查找手机异常：" + e2.getMessage());
+        }
+    }
+
+    public static void endCall() {
+        LogUtils.d("clx", "挂断电话");
+        if (Build.VERSION.SDK_INT >= 28) {
+            if (mTelecomManager == null) {
+                mTelecomManager = (TelecomManager) LinWearApplication.getInstance().getSystemService("telecom");
+            }
+            if (ActivityCompat.checkSelfPermission(LinWearApplication.getInstance(), "android.permission.ANSWER_PHONE_CALLS") != 0) {
+                return;
+            }
+            mTelecomManager.endCall();
+            return;
+        }
+        try {
+            ITelephony.Stub.asInterface((IBinder) Class.forName("android.os.ServiceManager").getDeclaredMethod("getService", String.class).invoke(null, HintConstants.AUTOFILL_HINT_PHONE)).endCall();
+        } catch (Exception e2) {
+            e2.printStackTrace();
+        }
+    }
+
+    public static void musicControl(int type) {
+        LogUtils.d("控制音乐：" + type);
+        if (mAudioManager == null) {
+            mAudioManager = (AudioManager) LinWearApplication.getInstance().getSystemService("audio");
+        }
+        if (type == 3) {
+            currentMusicInfo();
+            LogUtils.d("当前播放状态：" + mPlayState);
+            int i2 = mPlayState;
+            if (i2 == 0 || i2 == 1 || i2 == 2) {
+                mAudioManager.dispatchMediaKeyEvent(new KeyEvent(0, 126));
+                mAudioManager.dispatchMediaKeyEvent(new KeyEvent(1, 126));
+            } else if (i2 == 3 || i2 == 6) {
+                mAudioManager.dispatchMediaKeyEvent(new KeyEvent(0, 127));
+                mAudioManager.dispatchMediaKeyEvent(new KeyEvent(1, 127));
+            } else {
+                mAudioManager.dispatchMediaKeyEvent(new KeyEvent(0, 85));
+                mAudioManager.dispatchMediaKeyEvent(new KeyEvent(1, 85));
+            }
+        } else if (type == 4) {
+            currentMusicInfo();
+            mAudioManager.dispatchMediaKeyEvent(new KeyEvent(0, 88));
+            mAudioManager.dispatchMediaKeyEvent(new KeyEvent(1, 88));
+        } else if (type == 5) {
+            currentMusicInfo();
+            mAudioManager.dispatchMediaKeyEvent(new KeyEvent(0, 87));
+            mAudioManager.dispatchMediaKeyEvent(new KeyEvent(1, 87));
+        } else if (type == 6) {
+            mAudioManager.adjustStreamVolume(3, 1, 1);
+        } else if (type == 7) {
+            mAudioManager.adjustStreamVolume(3, -1, 1);
+        } else if (type == 10) {
+            mAudioManager.dispatchMediaKeyEvent(new KeyEvent(0, 127));
+            mAudioManager.dispatchMediaKeyEvent(new KeyEvent(1, 127));
+        } else if (type == 11) {
+            mAudioManager.dispatchMediaKeyEvent(new KeyEvent(0, 126));
+            mAudioManager.dispatchMediaKeyEvent(new KeyEvent(1, 126));
+        }
+        EventBus.getDefault().post(new RefreshEvent(16, true));
+    }
+
+    public static void musicControl(int type, float volumeLevel) {
+        if (mAudioManager == null) {
+            mAudioManager = (AudioManager) LinWearApplication.getInstance().getSystemService("audio");
+        }
+        int streamMaxVolume = mAudioManager.getStreamMaxVolume(3);
+        int i2 = (int) (streamMaxVolume * volumeLevel);
+        LogUtils.d("手机当前最大音量：" + streamMaxVolume + "\n设置音量为：" + i2 + "\n设置百分比为：" + volumeLevel);
+        mAudioManager.setStreamVolume(3, i2, 1);
+    }
+
+    public static synchronized void currentMusicInfo() {
+        try {
+            if (SharedPreferencesUtil.getInstance().getConnectState() != 1) {
+                return;
+            }
+            mAudioManager = (AudioManager) LinWearApplication.getInstance().getApplicationContext().getSystemService("audio");
+            mMediaSessionManager = (MediaSessionManager) LinWearApplication.getInstance().getApplicationContext().getSystemService("media_session");
+            ComponentName componentName = new ComponentName(LinWearApplication.getInstance().getApplicationContext(), (Class<?>) CustomNotificationListenerService.class);
+            mComponentName = componentName;
+            mMediaControllers = mMediaSessionManager.getActiveSessions(componentName);
+            MediaSessionManager.OnActiveSessionsChangedListener onActiveSessionsChangedListener = mOnActiveSessionsChangedListener;
+            if (onActiveSessionsChangedListener != null) {
+                mMediaSessionManager.removeOnActiveSessionsChangedListener(onActiveSessionsChangedListener);
+            }
+            AnonymousClass1 anonymousClass1 = new AnonymousClass1();
+            mOnActiveSessionsChangedListener = anonymousClass1;
+            mMediaSessionManager.addOnActiveSessionsChangedListener(anonymousClass1, mComponentName);
+            registerSessionCallbacks();
+            LogUtils.d("监听音乐成功1");
+        } catch (Exception e2) {
+            LogUtils.d("监听音乐控制异常：" + e2.getMessage());
+        }
+    }
+
+    /* JADX INFO: renamed from: com.lw.commonsdk.utils.LinWearUtil$1, reason: invalid class name */
+    class AnonymousClass1 implements MediaSessionManager.OnActiveSessionsChangedListener {
+        static /* synthetic */ void lambda$onActiveSessionsChanged$1(Throwable th) throws Exception {
+        }
+
+        AnonymousClass1() {
+        }
+
+        @Override // android.media.session.MediaSessionManager.OnActiveSessionsChangedListener
+        public void onActiveSessionsChanged(final List<MediaController> controllers) {
+            synchronized (this) {
+                if (LinWearUtil.isFastClick(1000L) && SharedPreferencesUtil.getInstance().getConnectState() == 1) {
+                    LogUtils.d("监听音乐成功2");
+                    Disposable unused = LinWearUtil.mMusicDisposable = Flowable.timer(5000L, TimeUnit.MILLISECONDS).observeOn(AndroidSchedulers.mainThread()).subscribe(new Consumer() { // from class: com.lw.commonsdk.utils.LinWearUtil$1$$ExternalSyntheticLambda0
+                        @Override // io.reactivex.functions.Consumer
+                        public final void accept(Object obj) throws Exception {
+                            LinWearUtil.AnonymousClass1.lambda$onActiveSessionsChanged$0(controllers, (Long) obj);
+                        }
+                    }, new Consumer() { // from class: com.lw.commonsdk.utils.LinWearUtil$1$$ExternalSyntheticLambda1
+                        @Override // io.reactivex.functions.Consumer
+                        public final void accept(Object obj) throws Exception {
+                            LinWearUtil.AnonymousClass1.lambda$onActiveSessionsChanged$1((Throwable) obj);
+                        }
+                    });
+                }
+            }
+        }
+
+        static /* synthetic */ void lambda$onActiveSessionsChanged$0(List list, Long l) throws Exception {
+            LinWearUtil.mMediaControllers = list;
+            LinWearUtil.registerSessionCallbacks();
+        }
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public static void registerSessionCallbacks() {
+        try {
+            for (final MediaController mediaController : mMediaControllers) {
+                if (mSessionCallback == null) {
+                    mSessionCallback = new MediaController.Callback() { // from class: com.lw.commonsdk.utils.LinWearUtil.2
+                        @Override // android.media.session.MediaController.Callback
+                        public void onMetadataChanged(MediaMetadata metadata) {
+                            if (metadata != null) {
+                                String unused = LinWearUtil.trackName = metadata.getString(MediaMetadataCompat.METADATA_KEY_TITLE);
+                                String unused2 = LinWearUtil.artistName = metadata.getString(MediaMetadataCompat.METADATA_KEY_ARTIST);
+                                String string = metadata.getString(MediaMetadataCompat.METADATA_KEY_ALBUM_ARTIST);
+                                String unused3 = LinWearUtil.albumName = metadata.getString(MediaMetadataCompat.METADATA_KEY_ALBUM);
+                                int unused4 = LinWearUtil.duration = (int) metadata.getLong(MediaMetadataCompat.METADATA_KEY_DURATION);
+                                LogUtils.d("trackName:" + LinWearUtil.trackName + "\nartistName" + LinWearUtil.artistName + "\nalbumArtistName:" + string + "\nalbumName:" + LinWearUtil.albumName + "\n duration:" + LinWearUtil.duration);
+                                LinWearUtil.syncMusicInfo(mediaController);
+                            }
+                        }
+
+                        @Override // android.media.session.MediaController.Callback
+                        public void onPlaybackStateChanged(PlaybackState state) {
+                            try {
+                                if (state != null) {
+                                    int unused = LinWearUtil.mPlayState = state.getState();
+                                    long unused2 = LinWearUtil.mPlaybackProgress = state.getPosition();
+                                    LinWearUtil.syncMusicInfo(mediaController);
+                                    return;
+                                }
+                                LogUtils.d("音乐状态为" + state);
+                            } catch (Exception unused3) {
+                                LogUtils.d("监听音乐异常");
+                            }
+                        }
+                    };
+                }
+                if (mediaController.getPlaybackState() != null && mPlayState == 0) {
+                    mPlayState = mediaController.getPlaybackState().getState();
+                }
+                MediaController.Callback callback = mSessionCallback;
+                if (callback != null) {
+                    mediaController.unregisterCallback(callback);
+                }
+                Disposable disposable = mMusicDisposable;
+                if (disposable != null) {
+                    disposable.dispose();
+                }
+                mediaController.registerCallback(mSessionCallback);
+                LogUtils.d("监听音乐成功3");
+            }
+        } catch (Exception e2) {
+            LogUtils.d("音乐监听异常：" + e2);
+        }
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public static void syncMusicInfo(MediaController mediaController) {
+        final boolean z = mPlayState == 3;
+        LogUtils.d("音乐状态：" + mPlayState);
+        long j2 = mPlaybackProgress;
+        if (StringUtils.isEmpty(trackName)) {
+            try {
+                String string = mediaController.getMetadata().getText(MediaMetadataCompat.METADATA_KEY_TITLE).toString();
+                if (StringUtils.isEmpty(string)) {
+                    LogUtils.d("无法获取音乐名称。不推送音乐");
+                    return;
+                }
+                trackName = string;
+            } catch (Exception unused) {
+                LogUtils.d("获取音乐名称异常 不推送音乐");
+                return;
+            }
+        }
+        if (lastPlayState == z && StringUtils.equals(trackName, lastMusicName) && Math.abs(j2 - lastPosition) <= 5000) {
+            LogUtils.d("过滤重复回调\n音乐名称：" + trackName + "\n状态：" + z + "\n上一次状态：" + lastPlayState);
+            return;
+        }
+        final float streamVolume = mAudioManager.getStreamVolume(3);
+        final float streamMaxVolume = mAudioManager.getStreamMaxVolume(3);
+        mSyncMusicDisposable = Flowable.timer(300L, TimeUnit.MILLISECONDS).observeOn(Schedulers.io()).subscribe(new Consumer() { // from class: com.lw.commonsdk.utils.LinWearUtil$$ExternalSyntheticLambda2
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                LinWearUtil.lambda$syncMusicInfo$2(streamVolume, z, streamMaxVolume, (Long) obj);
+            }
+        }, new Consumer() { // from class: com.lw.commonsdk.utils.LinWearUtil$$ExternalSyntheticLambda3
+            @Override // io.reactivex.functions.Consumer
+            public final void accept(Object obj) throws Exception {
+                LinWearUtil.lambda$syncMusicInfo$3((Throwable) obj);
+            }
+        });
+        if (streamVolume != 0.0f) {
+            lastVolume = (int) streamVolume;
+        }
+        lastMusicName = trackName;
+        lastPlayState = z;
+        lastPosition = j2;
+    }
+
+    static /* synthetic */ void lambda$syncMusicInfo$2(float f2, boolean z, float f3, Long l) throws Exception {
+        boolean z2 = false;
+        if (f2 == 0.0f && (LinWearApplication.getInstance().getCurrentVolume() == -1 || LinWearApplication.getInstance().getCurrentVolume() != 0)) {
+            z2 = true;
+        }
+        SdkManager.getInstance().currentMusicInfo(z, trackName, z2 ? lastVolume : (int) f2, (int) f3, ((int) mPlaybackProgress) / 1000, duration / 1000);
+    }
+
+    public static int byteArrayToInt(byte[] byteArray) {
+        if (byteArray.length != 4) {
+            return 0;
+        }
+        return (byteArray[3] << 24) | (byteArray[0] & 255) | (byteArray[1] << 8) | (byteArray[2] << 16);
+    }
+
+    public static boolean isIgnoringBatteryOptimizations(Context context) {
+        PowerManager powerManager = (PowerManager) context.getSystemService("power");
+        if (powerManager != null) {
+            return powerManager.isIgnoringBatteryOptimizations(LinWearApplication.getInstance().getPackageName());
+        }
+        return false;
+    }
+
+    public static Intent startToAutoStartSetting(Context context) {
+        Intent intent;
+        Exception e2;
+        boolean z = false;
+        Intent launchIntentForPackage = null;
+        for (Map.Entry<String, List<String>> entry : hashMap.entrySet()) {
+            String key = entry.getKey();
+            List<String> value = entry.getValue();
+            if (Build.MANUFACTURER.equalsIgnoreCase(key)) {
+                Iterator<String> it2 = value.iterator();
+                while (true) {
+                    if (it2.hasNext()) {
+                        String next = it2.next();
+                        try {
+                            if (next.contains("/")) {
+                                intent = new Intent();
+                                try {
+                                    intent.addFlags(268435456);
+                                    intent.setComponent(ComponentName.unflattenFromString(next));
+                                    launchIntentForPackage = intent;
+                                } catch (Exception e3) {
+                                    e2 = e3;
+                                    e2.printStackTrace();
+                                    launchIntentForPackage = intent;
+                                }
+                            } else {
+                                launchIntentForPackage = context.getPackageManager().getLaunchIntentForPackage(next);
+                            }
+                            context.startActivity(launchIntentForPackage);
+                            z = true;
+                        } catch (Exception e4) {
+                            intent = launchIntentForPackage;
+                            e2 = e4;
+                        }
+                    }
+                    e2.printStackTrace();
+                    launchIntentForPackage = intent;
+                }
+            }
+        }
+        if (z) {
+            return launchIntentForPackage;
+        }
+        try {
+            Intent intent2 = new Intent();
+            intent2.addFlags(268435456);
+            intent2.setAction("android.settings.APPLICATION_DETAILS_SETTINGS");
+            intent2.setData(Uri.fromParts(WiseOpenHianalyticsData.UNION_PACKAGE, context.getPackageName(), null));
+            context.startActivity(intent2);
+            return intent2;
+        } catch (Exception e5) {
+            e5.printStackTrace();
+            Intent intent3 = new Intent("android.settings.SETTINGS");
+            intent3.addFlags(268435456);
+            context.startActivity(intent3);
+            return intent3;
+        }
+    }
+
+    public static void requestIgnoreBatteryOptimizations(Context context) {
+        try {
+            Intent intent = new Intent("android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS");
+            intent.setData(Uri.parse("package:" + LinWearApplication.getInstance().getPackageName()));
+            context.startActivity(intent);
+        } catch (Exception e2) {
+            e2.printStackTrace();
+        }
+    }
+
+    public static boolean isNotification(long id, String packageName) {
+        try {
+            if (mNotificationEntityDao == null) {
+                mNotificationEntityDao = DbManager.getDaoSession().getNotificationEntityDao();
+            }
+            NotificationEntity notificationEntityUnique = mNotificationEntityDao.queryBuilder().where(NotificationEntityDao.Properties.PageName.eq(packageName), new WhereCondition[0]).unique();
+            return notificationEntityUnique != null && notificationEntityUnique.getOpen();
+        } catch (Exception unused) {
+            LogUtils.d("服务启动太快，还未初始化完成");
+            return false;
+        }
+    }
+
+    public static boolean isApkInstalled(Context context, String packageName) {
+        try {
+            return context.getPackageManager().getPackageInfo(packageName, 0) != null;
+        } catch (Exception unused) {
+        }
+    }
+
+    public static void doStartApplicationWithPackageName(Context context, String packagename) {
+        PackageInfo packageInfo;
+        try {
+            packageInfo = context.getPackageManager().getPackageInfo(packagename, 0);
+        } catch (PackageManager.NameNotFoundException e2) {
+            e2.printStackTrace();
+            packageInfo = null;
+        }
+        if (packageInfo == null) {
+            return;
+        }
+        Intent intent = new Intent("android.intent.action.MAIN", (Uri) null);
+        intent.addCategory("android.intent.category.LAUNCHER");
+        intent.setPackage(packageInfo.packageName);
+        ResolveInfo next = context.getPackageManager().queryIntentActivities(intent, 0).iterator().next();
+        if (next != null) {
+            String str = next.activityInfo.packageName;
+            String str2 = next.activityInfo.name;
+            Intent intent2 = new Intent("android.intent.action.MAIN");
+            intent2.addCategory("android.intent.category.LAUNCHER");
+            intent2.setComponent(new ComponentName(str, str2));
+            context.startActivity(intent2);
+        }
+    }
+
+    public static void showDownApkDialog(final Context context, final String packageName) {
+        AlertDialog.Builder builder = new AlertDialog.Builder(context);
+        builder.setTitle("提示");
+        builder.setMessage("该应用尚未安装,是否进行下载安装?");
+        builder.setNegativeButton("否", new DialogInterface.OnClickListener() { // from class: com.lw.commonsdk.utils.LinWearUtil$$ExternalSyntheticLambda0
+            @Override // android.content.DialogInterface.OnClickListener
+            public final void onClick(DialogInterface dialogInterface, int i2) {
+                dialogInterface.dismiss();
+            }
+        });
+        builder.setPositiveButton("是", new DialogInterface.OnClickListener() { // from class: com.lw.commonsdk.utils.LinWearUtil$$ExternalSyntheticLambda1
+            @Override // android.content.DialogInterface.OnClickListener
+            public final void onClick(DialogInterface dialogInterface, int i2) {
+                LinWearUtil.lambda$showDownApkDialog$5(context, packageName, dialogInterface, i2);
+            }
+        });
+        builder.show();
+    }
+
+    static /* synthetic */ void lambda$showDownApkDialog$5(Context context, String str, DialogInterface dialogInterface, int i2) {
+        dialogInterface.dismiss();
+        marketDownApk(context, str, "com.tencent.android.qqdownloader");
+    }
+
+    public static void marketDownApk(Context context, String appPkg, String marketPkg) {
+        try {
+            if (TextUtils.isEmpty(appPkg)) {
+                return;
+            }
+            Intent intent = new Intent("android.intent.action.VIEW", Uri.parse("market://details?id=" + appPkg));
+            if (!TextUtils.isEmpty(marketPkg)) {
+                intent.setPackage(marketPkg);
+            }
+            intent.addFlags(268435456);
+            context.startActivity(intent);
+        } catch (Exception e2) {
+            e2.printStackTrace();
+        }
+    }
+
+    public static boolean checkPermissions(Context context, String[] permissions) {
+        for (String str : permissions) {
+            if (ContextCompat.checkSelfPermission(context, str) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static int getAvgNum(List<Float> list) {
+        float fFloatValue;
+        Iterator<Float> it2 = list.iterator();
+        while (true) {
+            fFloatValue = 0.0f;
+            if (!it2.hasNext()) {
+                break;
+            }
+            if (it2.next().floatValue() == 0.0f) {
+                it2.remove();
+            }
+        }
+        Iterator<Float> it3 = list.iterator();
+        while (it3.hasNext()) {
+            fFloatValue += it3.next().floatValue();
+        }
+        if (list.size() == 0) {
+            return 0;
+        }
+        return ((int) fFloatValue) / list.size();
+    }
+
+    public static float getFloatAvgNum(List<Float> list) {
+        Iterator<Float> it2 = list.iterator();
+        while (it2.hasNext()) {
+            if (it2.next().floatValue() == 0.0f) {
+                it2.remove();
+            }
+        }
+        BigDecimal bigDecimal = new BigDecimal(0);
+        Iterator<Float> it3 = list.iterator();
+        while (it3.hasNext()) {
+            bigDecimal = bigDecimal.add(new BigDecimal(Float.toString(it3.next().floatValue())));
+        }
+        if (list.size() == 0) {
+            return 0.0f;
+        }
+        return bigDecimal.divide(BigDecimal.valueOf(list.size()), 3, 1).floatValue();
+    }
+
+    public static double getDoubleAvgNum(List<Double> list) {
+        Iterator<Double> it2 = list.iterator();
+        while (it2.hasNext()) {
+            if (it2.next().doubleValue() == 0.0d) {
+                it2.remove();
+            }
+        }
+        BigDecimal bigDecimal = new BigDecimal(0);
+        Iterator<Double> it3 = list.iterator();
+        while (it3.hasNext()) {
+            bigDecimal = bigDecimal.add(new BigDecimal(Double.toString(it3.next().doubleValue())));
+        }
+        if (list.size() == 0) {
+            return 0.0d;
+        }
+        return bigDecimal.divide(BigDecimal.valueOf(list.size()), 3, 1).doubleValue();
+    }
+
+    public static int getAvgIntegerNum(List<Integer> list) {
+        Iterator<Integer> it2 = list.iterator();
+        while (it2.hasNext()) {
+            if (it2.next().intValue() == 0) {
+                it2.remove();
+            }
+        }
+        Integer numValueOf = 0;
+        Iterator<Integer> it3 = list.iterator();
+        while (it3.hasNext()) {
+            numValueOf = Integer.valueOf(numValueOf.intValue() + it3.next().intValue());
+        }
+        if (list.size() == 0) {
+            return 0;
+        }
+        return numValueOf.intValue() / list.size();
+    }
+
+    public static Float getMaxNum(List<Float> list) {
+        return list.size() == 0 ? Float.valueOf(0.0f) : (Float) Collections.max(list);
+    }
+
+    public static Integer getMaxIntegerNum(List<Integer> list) {
+        if (list.size() == 0) {
+            return 0;
+        }
+        return (Integer) Collections.max(list);
+    }
+
+    /* JADX WARN: Code duplicated, block: B:19:0x0046 A[PHI: r1
+  0x0046: PHI (r1v6 float) = (r1v0 float), (r1v1 float), (r1v2 float), (r1v3 float), (r1v4 float), (r1v4 float), (r1v5 float) binds: [B:18:0x0044, B:21:0x004d, B:24:0x0055, B:27:0x005d, B:30:0x0065, B:33:0x006a, B:36:0x0074] A[DONT_GENERATE, DONT_INLINE]] */
+    public static Float getMaxNum2(List<Float> list) {
+        float f2;
+        float fFloatValue = ((Float) Collections.max(list)).floatValue();
+        if (fFloatValue <= 20.0f) {
+            f2 = 25.0f;
+        } else if (fFloatValue <= 50.0f) {
+            f2 = 60.0f;
+        } else if (fFloatValue <= 100.0f) {
+            f2 = 120.0f;
+        } else if (fFloatValue <= 500.0f) {
+            f2 = 600.0f;
+        } else if (fFloatValue <= 1000.0f) {
+            f2 = 1500.0f;
+        } else {
+            float f3 = 3000.0f;
+            if (fFloatValue <= 2000.0f) {
+                f2 = f3;
+            } else {
+                f3 = 4000.0f;
+                if (fFloatValue <= 3000.0f) {
+                    f2 = f3;
+                } else {
+                    f3 = 5000.0f;
+                    if (fFloatValue <= 4000.0f) {
+                        f2 = f3;
+                    } else {
+                        f3 = 6000.0f;
+                        if (fFloatValue <= 5000.0f) {
+                            f2 = f3;
+                        } else {
+                            f3 = 7000.0f;
+                            if (fFloatValue > 6000.0f && fFloatValue > 7000.0f) {
+                                f3 = 9000.0f;
+                                if (fFloatValue <= 8000.0f) {
+                                    f2 = f3;
+                                } else if (fFloatValue <= 9000.0f) {
+                                    f2 = 10000.0f;
+                                } else if (fFloatValue <= 100000.0f) {
+                                    f2 = 110000.0f;
+                                } else if (fFloatValue <= 500000.0f) {
+                                    f2 = 600000.0f;
+                                } else if (fFloatValue <= 800000.0f) {
+                                    f2 = 900000.0f;
+                                } else {
+                                    f2 = fFloatValue <= 1000000.0f ? 1500000.0f : 2500000.0f;
+                                }
+                            } else {
+                                f2 = f3;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return Float.valueOf(f2);
+    }
+
+    public static Float getMinNum(List<Float> list) {
+        Iterator<Float> it2 = list.iterator();
+        while (it2.hasNext()) {
+            if (it2.next().floatValue() == 0.0f) {
+                it2.remove();
+            }
+        }
+        return list.size() == 0 ? Float.valueOf(0.0f) : (Float) Collections.min(list);
+    }
+
+    public static Float getMinNum2(List<Float> list) {
+        return list.size() == 0 ? Float.valueOf(0.0f) : (Float) Collections.min(list);
+    }
+
+    public static Integer getMinIntegerNum(List<Integer> list) {
+        Iterator<Integer> it2 = list.iterator();
+        while (it2.hasNext()) {
+            if (it2.next().intValue() == 0) {
+                it2.remove();
+            }
+        }
+        if (list.size() == 0) {
+            return 0;
+        }
+        return (Integer) Collections.min(list);
+    }
+
+    public static List<String> removeDuplicate(List<String> list) {
+        LinkedHashSet linkedHashSet = new LinkedHashSet(list.size());
+        linkedHashSet.addAll(list);
+        list.clear();
+        list.addAll(linkedHashSet);
+        return list;
+    }
+
+    public static List<Integer> removeDuplicate2(List<Integer> list) {
+        LinkedHashSet linkedHashSet = new LinkedHashSet(list.size());
+        linkedHashSet.addAll(list);
+        list.clear();
+        list.addAll(linkedHashSet);
+        return list;
+    }
+
+    public static boolean isScreenOn() {
+        return ((PowerManager) LinWearApplication.getInstance().getSystemService("power")).isInteractive();
+    }
+
+    public static void silentSwitch(boolean isOpen) {
+        AudioManager audioManager = (AudioManager) LinWearApplication.getInstance().getSystemService("audio");
+        if (audioManager != null) {
+            if (isOpen) {
+                audioManager.adjustStreamVolume(2, -100, 0);
+            } else if (isDnd) {
+                audioManager.setRingerMode(2);
+                audioManager.adjustStreamVolume(2, 100, 0);
+            }
+            isDnd = isOpen;
+        }
+    }
+
+    public static void silentSwitchOff() {
+        AudioManager audioManager = (AudioManager) LinWearApplication.getInstance().getSystemService("audio");
+        if (audioManager != null) {
+            audioManager.setRingerMode(2);
+            audioManager.getStreamVolume(2);
+        }
+    }
+
+    public static int dp2px(int dpVal) {
+        return (int) TypedValue.applyDimension(1, dpVal, LinWearApplication.getInstance().getApplicationContext().getResources().getDisplayMetrics());
+    }
+
+    public static int sp2px(int spVal) {
+        return (int) TypedValue.applyDimension(2, spVal, LinWearApplication.getInstance().getApplicationContext().getResources().getDisplayMetrics());
+    }
+
+    public static boolean isNetworkConnected(Context context) {
+        NetworkInfo activeNetworkInfo;
+        if (context == null || (activeNetworkInfo = ((ConnectivityManager) context.getSystemService("connectivity")).getActiveNetworkInfo()) == null) {
+            return false;
+        }
+        return activeNetworkInfo.isAvailable();
+    }
+
+    public static boolean isForeign() {
+        return StringUtils.equals("google", "google") || StringUtils.equals("huaweiout", "google");
+    }
+
+    public static void setSportTarget(long time) {
+        long jLongValue = DateUtil.getHourTime(Long.valueOf(time), 0).longValue() + 1;
+        int userFlagStep = SharedPreferencesUtil.getInstance().getUserFlagStep();
+        int userFlagCal = SharedPreferencesUtil.getInstance().getUserFlagCal();
+        float userFlagDistance = SharedPreferencesUtil.getInstance().getUserFlagDistance();
+        SportTargetEntityDao sportTargetEntityDao = DbManager.getDaoSession().getSportTargetEntityDao();
+        SportTargetEntity sportTargetEntityUnique = sportTargetEntityDao.queryBuilder().where(SportTargetEntityDao.Properties.Id.eq(Long.valueOf(jLongValue)), new WhereCondition[0]).unique();
+        if (sportTargetEntityUnique == null) {
+            SportTargetEntity sportTargetEntity = new SportTargetEntity();
+            sportTargetEntity.setId(Long.valueOf(jLongValue));
+            sportTargetEntity.setTime(Long.valueOf(jLongValue));
+            sportTargetEntity.setTargetSteps(Integer.valueOf(userFlagStep));
+            sportTargetEntity.setTargetCalories(Integer.valueOf(userFlagCal));
+            sportTargetEntity.setTargetDistance(Integer.valueOf((int) (10.0f * userFlagDistance)));
+            sportTargetEntity.setIsSync(0);
+            sportTargetEntityDao.insert(sportTargetEntity);
+        } else {
+            sportTargetEntityUnique.setTargetSteps(Integer.valueOf(userFlagStep));
+            sportTargetEntityUnique.setTargetCalories(Integer.valueOf(userFlagCal));
+            sportTargetEntityUnique.setTargetDistance(Integer.valueOf((int) (10.0f * userFlagDistance)));
+            sportTargetEntityUnique.setIsSync(0);
+            sportTargetEntityDao.update(sportTargetEntityUnique);
+        }
+        LogUtils.d("同步目标步数： " + userFlagStep + "\n卡路里：" + userFlagCal + "\n距离：" + userFlagDistance);
+    }
+
+    public static SportTargetEntity getSportTarget(long time) {
+        long jLongValue = DateUtil.getHourTime(Long.valueOf(time), 0).longValue() + 1;
+        SportTargetEntityDao sportTargetEntityDao = DbManager.getDaoSession().getSportTargetEntityDao();
+        SportTargetEntity sportTargetEntityUnique = sportTargetEntityDao.queryBuilder().where(SportTargetEntityDao.Properties.Id.eq(Long.valueOf(jLongValue)), new WhereCondition[0]).unique();
+        if (sportTargetEntityUnique == null && (sportTargetEntityUnique = sportTargetEntityDao.queryBuilder().where(SportTargetEntityDao.Properties.Time.le(Long.valueOf(jLongValue)), new WhereCondition[0]).orderDesc(SportTargetEntityDao.Properties.Time).limit(1).unique()) == null) {
+            LogUtils.d(DateUtil.format(jLongValue, 5) + "之前未存储过运动目标，返回当前运动目标");
+            sportTargetEntityUnique = new SportTargetEntity();
+            sportTargetEntityUnique.setTargetSteps(8000);
+            sportTargetEntityUnique.setTargetCalories(240);
+            sportTargetEntityUnique.setTargetDistance(50);
+        }
+        LogUtils.d("获取目标步数： " + DateUtil.format(jLongValue, 5) + "    \n" + sportTargetEntityUnique.toString());
+        return sportTargetEntityUnique;
+    }
+
+    /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
+    /* JADX WARN: Code duplicated, block: B:26:0x0056 A[LOOP:2: B:24:0x0052->B:26:0x0056, LOOP_END] */
+    /* JADX WARN: Code duplicated, block: B:28:0x0062 A[LOOP:3: B:27:0x0060->B:28:0x0062, LOOP_END] */
+    /* JADX WARN: Code duplicated, block: B:41:0x0071 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:42:0x0085 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:43:0x007c A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:46:0x000e A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:51:? A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:53:? A[SYNTHETIC] */
+    public static String parseDeviceName(byte[] scanRecord) {
+        int i2;
+        if (scanRecord == null) {
+            return null;
+        }
+        ByteBuffer byteBufferOrder = ByteBuffer.wrap(scanRecord).order(ByteOrder.LITTLE_ENDIAN);
+        while (byteBufferOrder.remaining() > 2) {
+            byte b2 = byteBufferOrder.get();
+            if (b2 != 0) {
+                byte b3 = byteBufferOrder.get();
+                int i3 = (byte) (b2 - 1);
+                if (b3 != -1) {
+                    if (b3 == 20) {
+                        while (i3 >= 2) {
+                            byteBufferOrder.getShort();
+                            i3 = (byte) (i3 - 2);
+                        }
+                    } else if (b3 != 21) {
+                        switch (b3) {
+                            case 1:
+                                byteBufferOrder.get();
+                                i2 = i3 - 1;
+                                break;
+                            case 2:
+                            case 3:
+                                while (i3 >= 2) {
+                                    byteBufferOrder.getShort();
+                                    i3 = (byte) (i3 - 2);
+                                }
+                                break;
+                            case 4:
+                            case 5:
+                                while (i3 >= 4) {
+                                    byteBufferOrder.getInt();
+                                    i3 = (byte) (i3 - 4);
+                                }
+                                break;
+                            case 6:
+                            case 7:
+                                while (i3 >= 16) {
+                                    byteBufferOrder.getLong();
+                                    byteBufferOrder.getLong();
+                                    i3 = (byte) (i3 - 16);
+                                }
+                                break;
+                            case 8:
+                            case 9:
+                                byte[] bArr = new byte[i3];
+                                byteBufferOrder.get(bArr, 0, i3);
+                                return new String(bArr).trim();
+                        }
+                    } else {
+                        while (i3 >= 16) {
+                            byteBufferOrder.getLong();
+                            byteBufferOrder.getLong();
+                            i3 = (byte) (i3 - 16);
+                        }
+                    }
+                    if (i3 <= 0) {
+                        if (byteBufferOrder.position() + i3 < byteBufferOrder.capacity()) {
+                            byteBufferOrder.position(byteBufferOrder.position() + i3);
+                        } else {
+                            byteBufferOrder.position(byteBufferOrder.capacity());
+                        }
+                    }
+                } else {
+                    byteBufferOrder.getShort();
+                    i2 = i3 - 2;
+                }
+                i3 = (byte) i2;
+                if (i3 <= 0) {
+                    if (byteBufferOrder.position() + i3 < byteBufferOrder.capacity()) {
+                        byteBufferOrder.position(byteBufferOrder.position() + i3);
+                    } else {
+                        byteBufferOrder.position(byteBufferOrder.capacity());
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
+    /* JADX WARN: Code duplicated, block: B:23:0x004c A[Catch: Exception -> 0x0190, LOOP:2: B:22:0x004a->B:23:0x004c, LOOP_END, TryCatch #0 {Exception -> 0x0190, blocks: (B:5:0x0007, B:6:0x0011, B:8:0x0018, B:11:0x001f, B:17:0x0034, B:50:0x0171, B:52:0x017c, B:53:0x0186, B:20:0x003b, B:21:0x0042, B:23:0x004c, B:25:0x0058, B:26:0x005f, B:28:0x0080, B:30:0x0086, B:31:0x0094, B:35:0x00a2, B:36:0x00b3, B:38:0x00bb, B:39:0x00ce, B:41:0x00d8, B:42:0x00f5, B:45:0x0104, B:47:0x0139), top: B:59:0x0007 }] */
+    /* JADX WARN: Code duplicated, block: B:25:0x0058 A[Catch: Exception -> 0x0190, LOOP:3: B:24:0x0056->B:25:0x0058, LOOP_END, TryCatch #0 {Exception -> 0x0190, blocks: (B:5:0x0007, B:6:0x0011, B:8:0x0018, B:11:0x001f, B:17:0x0034, B:50:0x0171, B:52:0x017c, B:53:0x0186, B:20:0x003b, B:21:0x0042, B:23:0x004c, B:25:0x0058, B:26:0x005f, B:28:0x0080, B:30:0x0086, B:31:0x0094, B:35:0x00a2, B:36:0x00b3, B:38:0x00bb, B:39:0x00ce, B:41:0x00d8, B:42:0x00f5, B:45:0x0104, B:47:0x0139), top: B:59:0x0007 }] */
+    /* JADX WARN: Code duplicated, block: B:74:? A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:76:? A[SYNTHETIC] */
+    public static String parseDeviceAdapter(byte[] scanRecord) {
+        String strValueOf = "99";
+        if (scanRecord == null) {
+            return "99";
+        }
+        try {
+            ByteBuffer byteBufferOrder = ByteBuffer.wrap(scanRecord).order(ByteOrder.LITTLE_ENDIAN);
+            while (byteBufferOrder.remaining() > 2) {
+                byte b2 = byteBufferOrder.get();
+                if (b2 != 0) {
+                    byte b3 = byteBufferOrder.get();
+                    int i2 = (byte) (b2 - 1);
+                    if (b3 == -1) {
+                        byte[] bArr = new byte[i2];
+                        byteBufferOrder.get(bArr, 0, i2);
+                        String strBytes2HexString = ConvertUtils.bytes2HexString(bArr);
+                        byte[] bArr2 = {bArr[0], bArr[1]};
+                        String strBytes2String = ConvertUtils.bytes2String(bArr2);
+                        if (StringUtils.equals("TB", strBytes2String)) {
+                            if (strBytes2HexString.length() > 16) {
+                                strValueOf = strBytes2HexString.substring(16).replaceAll("^(0+)", "");
+                            }
+                        } else if (StringUtils.equals("LB", strBytes2String)) {
+                            int i3 = i2 - 8;
+                            byte[] bArr3 = new byte[i3];
+                            System.arraycopy(bArr, 8, bArr3, 0, i3);
+                            strValueOf = ConvertUtils.bytes2String(bArr3).split("-")[1];
+                        } else if (StringUtils.equals("WK", strBytes2String)) {
+                            int i4 = i2 - 8;
+                            byte[] bArr4 = new byte[i4];
+                            System.arraycopy(bArr, 8, bArr4, 0, i4);
+                            strValueOf = ConvertUtils.bytes2String(bArr4).split("-")[1];
+                        } else if (StringUtils.equals("DW", strBytes2String)) {
+                            strValueOf = ConvertUtils.bytes2String(new byte[]{bArr[8], bArr[9], bArr[10], bArr[11]});
+                        } else if (StringUtils.equals("0000", strBytes2HexString.substring(0, 4))) {
+                            strValueOf = "RB280RA";
+                        } else if (StringUtils.equals("F8F8", String.format("%02X", Byte.valueOf(bArr2[0])) + String.format("%02X", Byte.valueOf(bArr2[1])))) {
+                            strValueOf = String.valueOf(Integer.parseInt(String.format("%02X", Byte.valueOf(bArr[9])) + String.format("%02X", Byte.valueOf(bArr[8])), 16));
+                        }
+                        i2 = 0;
+                    } else if (b3 == 20) {
+                        while (i2 >= 2) {
+                            byteBufferOrder.getShort();
+                            i2 = (byte) (i2 - 2);
+                        }
+                    } else if (b3 != 21) {
+                        switch (b3) {
+                            case 1:
+                                byteBufferOrder.get();
+                                i2 = (byte) (i2 - 1);
+                                break;
+                            case 2:
+                            case 3:
+                                while (i2 >= 2) {
+                                    byteBufferOrder.getShort();
+                                    i2 = (byte) (i2 - 2);
+                                }
+                                break;
+                            case 4:
+                            case 5:
+                                while (i2 >= 4) {
+                                    byteBufferOrder.getInt();
+                                    i2 = (byte) (i2 - 4);
+                                }
+                                break;
+                            case 6:
+                            case 7:
+                                while (i2 >= 16) {
+                                    byteBufferOrder.getLong();
+                                    byteBufferOrder.getLong();
+                                    i2 = (byte) (i2 - 16);
+                                }
+                                break;
+                        }
+                    } else {
+                        while (i2 >= 16) {
+                            byteBufferOrder.getLong();
+                            byteBufferOrder.getLong();
+                            i2 = (byte) (i2 - 16);
+                        }
+                    }
+                    if (i2 > 0) {
+                        if (byteBufferOrder.position() + i2 < byteBufferOrder.capacity()) {
+                            byteBufferOrder.position(byteBufferOrder.position() + i2);
+                        } else {
+                            byteBufferOrder.position(byteBufferOrder.capacity());
+                        }
+                    }
+                }
+            }
+            return strValueOf;
+        } catch (Exception e2) {
+            LogUtils.d("解析适配号错误" + e2);
+            return strValueOf;
+        }
+    }
+
+    /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
+    /* JADX WARN: Code duplicated, block: B:25:0x0049 A[Catch: Exception -> 0x00ca, LOOP:2: B:23:0x0045->B:25:0x0049, LOOP_END, TryCatch #1 {Exception -> 0x00ca, blocks: (B:7:0x000f, B:9:0x0016, B:12:0x001d, B:18:0x0030, B:35:0x00ab, B:37:0x00b6, B:38:0x00c0, B:21:0x0037, B:22:0x003e, B:25:0x0049, B:27:0x0055, B:28:0x005c, B:30:0x007c, B:32:0x0092), top: B:48:0x000f }] */
+    /* JADX WARN: Code duplicated, block: B:27:0x0055 A[Catch: Exception -> 0x00ca, LOOP:3: B:26:0x0053->B:27:0x0055, LOOP_END, TryCatch #1 {Exception -> 0x00ca, blocks: (B:7:0x000f, B:9:0x0016, B:12:0x001d, B:18:0x0030, B:35:0x00ab, B:37:0x00b6, B:38:0x00c0, B:21:0x0037, B:22:0x003e, B:25:0x0049, B:27:0x0055, B:28:0x005c, B:30:0x007c, B:32:0x0092), top: B:48:0x000f }] */
+    /* JADX WARN: Code duplicated, block: B:63:? A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:65:? A[SYNTHETIC] */
+    public static boolean parseDeviceJsi(byte[] scanRecord) {
+        boolean z = false;
+        if (scanRecord == null) {
+            return false;
+        }
+        try {
+            ByteBuffer byteBufferOrder = ByteBuffer.wrap(scanRecord).order(ByteOrder.LITTLE_ENDIAN);
+            boolean zIsOne = false;
+            while (byteBufferOrder.remaining() > 2) {
+                try {
+                    byte b2 = byteBufferOrder.get();
+                    if (b2 != 0) {
+                        byte b3 = byteBufferOrder.get();
+                        int i2 = (byte) (b2 - 1);
+                        if (b3 == -1) {
+                            byte[] bArr = new byte[i2];
+                            byteBufferOrder.get(bArr, 0, i2);
+                            String strBytes2HexString = ConvertUtils.bytes2HexString(bArr);
+                            if (StringUtils.equals("LB", ConvertUtils.bytes2String(new byte[]{bArr[0], bArr[1]}))) {
+                                int i3 = i2 - 8;
+                                byte[] bArr2 = new byte[i3];
+                                System.arraycopy(bArr, 8, bArr2, 0, i3);
+                                if (ConvertUtils.bytes2String(bArr2).split("-").length > 2) {
+                                    zIsOne = isOne(hexToBinary(strBytes2HexString.substring(strBytes2HexString.length() - 4, strBytes2HexString.length() - 2)), 0);
+                                }
+                            }
+                            i2 = 0;
+                        } else if (b3 == 20) {
+                            while (i2 >= 2) {
+                                byteBufferOrder.getShort();
+                                i2 = (byte) (i2 - 2);
+                            }
+                        } else if (b3 != 21) {
+                            switch (b3) {
+                                case 1:
+                                    byteBufferOrder.get();
+                                    i2 = (byte) (i2 - 1);
+                                    break;
+                                case 2:
+                                case 3:
+                                    while (i2 >= 2) {
+                                        byteBufferOrder.getShort();
+                                        i2 = (byte) (i2 - 2);
+                                    }
+                                    break;
+                                case 4:
+                                case 5:
+                                    while (i2 >= 4) {
+                                        byteBufferOrder.getInt();
+                                        i2 = (byte) (i2 - 4);
+                                    }
+                                    break;
+                                case 6:
+                                case 7:
+                                    while (i2 >= 16) {
+                                        byteBufferOrder.getLong();
+                                        byteBufferOrder.getLong();
+                                        i2 = (byte) (i2 - 16);
+                                    }
+                                    break;
+                            }
+                        } else {
+                            while (i2 >= 16) {
+                                byteBufferOrder.getLong();
+                                byteBufferOrder.getLong();
+                                i2 = (byte) (i2 - 16);
+                            }
+                        }
+                        if (i2 > 0) {
+                            if (byteBufferOrder.position() + i2 < byteBufferOrder.capacity()) {
+                                byteBufferOrder.position(byteBufferOrder.position() + i2);
+                            } else {
+                                byteBufferOrder.position(byteBufferOrder.capacity());
+                            }
+                        }
+                    }
+                } catch (Exception e2) {
+                    e = e2;
+                    z = zIsOne;
+                    LogUtils.d("解析适配号错误" + e);
+                    return z;
+                }
+            }
+            return zIsOne;
+        } catch (Exception e3) {
+            e = e3;
+        }
+    }
+
+    /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
+    /* JADX WARN: Code duplicated, block: B:25:0x004c A[Catch: Exception -> 0x0109, LOOP:2: B:23:0x0048->B:25:0x004c, LOOP_END, TryCatch #1 {Exception -> 0x0109, blocks: (B:7:0x0011, B:9:0x0018, B:12:0x001f, B:18:0x0032, B:48:0x00ea, B:50:0x00f5, B:51:0x00ff, B:21:0x0039, B:22:0x0040, B:25:0x004c, B:27:0x0058, B:28:0x005f, B:32:0x0082, B:35:0x008c, B:38:0x0097, B:41:0x00a2, B:44:0x00b0), top: B:61:0x0011 }] */
+    /* JADX WARN: Code duplicated, block: B:27:0x0058 A[Catch: Exception -> 0x0109, LOOP:3: B:26:0x0056->B:27:0x0058, LOOP_END, TryCatch #1 {Exception -> 0x0109, blocks: (B:7:0x0011, B:9:0x0018, B:12:0x001f, B:18:0x0032, B:48:0x00ea, B:50:0x00f5, B:51:0x00ff, B:21:0x0039, B:22:0x0040, B:25:0x004c, B:27:0x0058, B:28:0x005f, B:32:0x0082, B:35:0x008c, B:38:0x0097, B:41:0x00a2, B:44:0x00b0), top: B:61:0x0011 }] */
+    /* JADX WARN: Code duplicated, block: B:76:? A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:78:? A[SYNTHETIC] */
+    public static int parseDeviceSdkType(byte[] scanRecord) {
+        int i2 = 1;
+        if (scanRecord == null) {
+            return 1;
+        }
+        try {
+            ByteBuffer byteBufferOrder = ByteBuffer.wrap(scanRecord).order(ByteOrder.LITTLE_ENDIAN);
+            int i3 = 1;
+            while (byteBufferOrder.remaining() > 2) {
+                try {
+                    byte b2 = byteBufferOrder.get();
+                    if (b2 != 0) {
+                        byte b3 = byteBufferOrder.get();
+                        int i4 = (byte) (b2 - 1);
+                        if (b3 == -1) {
+                            byte[] bArr = new byte[i4];
+                            byteBufferOrder.get(bArr, 0, i4);
+                            String strBytes2HexString = ConvertUtils.bytes2HexString(bArr);
+                            byte[] bArr2 = {bArr[0], bArr[1]};
+                            String strBytes2String = ConvertUtils.bytes2String(bArr2);
+                            if (StringUtils.equals("TB", strBytes2String)) {
+                                i3 = 1;
+                            } else if (StringUtils.equals("LB", strBytes2String)) {
+                                i3 = 2;
+                            } else if (StringUtils.equals("WK", strBytes2String)) {
+                                i3 = 12;
+                            } else if (StringUtils.equals("DW", strBytes2String)) {
+                                i3 = 14;
+                            } else if (StringUtils.equals("0000", strBytes2HexString.substring(0, 4))) {
+                                i3 = 5;
+                            } else if (StringUtils.equals("F8F8", String.format("%02X", Byte.valueOf(bArr2[0])) + String.format("%02X", Byte.valueOf(bArr2[1])))) {
+                                i3 = 11;
+                            }
+                            i4 = 0;
+                        } else if (b3 == 20) {
+                            while (i4 >= 2) {
+                                byteBufferOrder.getShort();
+                                i4 = (byte) (i4 - 2);
+                            }
+                        } else if (b3 != 21) {
+                            switch (b3) {
+                                case 1:
+                                    byteBufferOrder.get();
+                                    i4 = (byte) (i4 - 1);
+                                    break;
+                                case 2:
+                                case 3:
+                                    while (i4 >= 2) {
+                                        byteBufferOrder.getShort();
+                                        i4 = (byte) (i4 - 2);
+                                    }
+                                    break;
+                                case 4:
+                                case 5:
+                                    while (i4 >= 4) {
+                                        byteBufferOrder.getInt();
+                                        i4 = (byte) (i4 - 4);
+                                    }
+                                    break;
+                                case 6:
+                                case 7:
+                                    while (i4 >= 16) {
+                                        byteBufferOrder.getLong();
+                                        byteBufferOrder.getLong();
+                                        i4 = (byte) (i4 - 16);
+                                    }
+                                    break;
+                            }
+                        } else {
+                            while (i4 >= 16) {
+                                byteBufferOrder.getLong();
+                                byteBufferOrder.getLong();
+                                i4 = (byte) (i4 - 16);
+                            }
+                        }
+                        if (i4 > 0) {
+                            if (byteBufferOrder.position() + i4 < byteBufferOrder.capacity()) {
+                                byteBufferOrder.position(byteBufferOrder.position() + i4);
+                            } else {
+                                byteBufferOrder.position(byteBufferOrder.capacity());
+                            }
+                        }
+                    }
+                } catch (Exception e2) {
+                    e = e2;
+                    i2 = i3;
+                    LogUtils.d("解析厂商信息错误" + e);
+                    return i2;
+                }
+            }
+            return i3;
+        } catch (Exception e3) {
+            e = e3;
+        }
+    }
+
+    public static boolean qrCodeTypeMatch(int type, String qrCodeContent) {
+        if (StringUtils.isEmpty(qrCodeContent)) {
+            return false;
+        }
+        switch (type) {
+            case 1:
+                return qrCodeContent.contains("https://qm.qq.com/cgi-bin/qm/qr");
+            case 2:
+                return qrCodeContent.contains("https://u.wechat.com");
+            case 3:
+                return qrCodeContent.contains("https://join.skype.com");
+            case 4:
+                return qrCodeContent.contains("facebook.com/qr");
+            case 5:
+                return qrCodeContent.contains(IdentityProviders.TWITTER);
+            case 6:
+                return qrCodeContent.contains("https://wa.me");
+            case 7:
+                return qrCodeContent.contains("https://line.me");
+            case 8:
+                return qrCodeContent.contains("https://instagram.com");
+            default:
+                switch (type) {
+                    case 15:
+                        return qrCodeContent.contains("https://qr.alipay.com");
+                    case 16:
+                        return qrCodeContent.contains("wxp://");
+                    case 17:
+                        return qrCodeContent.contains("https://i.qianbao.qq.com");
+                    case 18:
+                        return qrCodeContent.contains("https://www.paypal.me");
+                    default:
+                        return false;
+                }
+        }
+    }
+
+    public static String getWeightByUnit(float weightValue) {
+        float fFloatValue;
+        String strReplaceAll = SharedPreferencesUtil.getInstance().getLabelWeight().replaceAll(StrPool.COMMA, ".");
+        if (StringUtils.equals("kg", strReplaceAll)) {
+            fFloatValue = BigDecimal.valueOf(weightValue).setScale(1, 4).floatValue();
+        } else {
+            fFloatValue = BigDecimal.valueOf(((((double) weightValue) * 2.2046226d) * 10.0d) / 10.0d).setScale(1, 4).floatValue();
+        }
+        return fFloatValue + strReplaceAll;
+    }
+
+    public static String getJson(String fileName) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(LinWearApplication.getInstance().getAssets().open(fileName)));
+            while (true) {
+                String line = bufferedReader.readLine();
+                if (line == null) {
+                    break;
+                }
+                sb.append(line);
+            }
+        } catch (IOException e2) {
+            e2.printStackTrace();
+        }
+        return sb.toString();
+    }
+
+    public byte[] UriToByte(Context context, Uri uri) {
+        Bitmap bitmap;
+        try {
+            bitmap = MediaStore.Images.Media.getBitmap(context.getContentResolver(), uri);
+        } catch (IOException e2) {
+            e2.printStackTrace();
+            bitmap = null;
+        }
+        ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream(bitmap.getWidth() * bitmap.getHeight() * 4);
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, byteArrayOutputStream);
+        return byteArrayOutputStream.toByteArray();
+    }
+
+    public static String getBloodPressureLevelValue(int db, int sb) {
+        if (sb >= 180 || db >= 110) {
+            return StringUtils.getString(R.string.public_heavy);
+        }
+        if ((sb > 159 && sb < 180) || (db > 99 && db < 110)) {
+            return StringUtils.getString(R.string.public_moderate);
+        }
+        if ((sb > 139 && sb < 160) || (db > 89 && db < 100)) {
+            return StringUtils.getString(R.string.public_mild);
+        }
+        if ((sb > 119 && sb < 140) || (db > 79 && db < 90)) {
+            return StringUtils.getString(R.string.public_high_normal);
+        }
+        if (sb < 129 && db <= 79) {
+            return StringUtils.getString(R.string.public_normal);
+        }
+        return StringUtils.getString(R.string.public_normal);
+    }
+
+    public static String getPressureState(int pressure) {
+        if (pressure < 26) {
+            return StringUtils.getString(R.string.public_relax);
+        }
+        if (pressure < 51) {
+            return StringUtils.getString(R.string.public_normal);
+        }
+        if (pressure < 76) {
+            return StringUtils.getString(R.string.public_medium);
+        }
+        return StringUtils.getString(R.string.public_high_side);
+    }
+
+    public static SpannableStringBuilder getFormatSleepTime(long totalTime, int testSize, int color) {
+        long j2 = (totalTime / 1000) / 3600;
+        long j3 = (totalTime - (3600000 * j2)) / 60000;
+        SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder();
+        Typeface typefaceCreate = Typeface.create("normal", R.style.public_TextView_Gray);
+        if (j2 >= 1) {
+            spannableStringBuilder.append((CharSequence) String.valueOf(j2));
+            SpannableString spannableString = new SpannableString(BandLanguageUtil.PHONE_LOCALE_HR);
+            spannableString.setSpan(new AbsoluteSizeSpan(testSize), 0, spannableString.length(), 33);
+            spannableString.setSpan(new ForegroundColorSpan(ColorUtils.getColor(color)), 0, spannableString.length(), 33);
+            spannableString.setSpan(new CustomTypefaceSpan(typefaceCreate), 0, spannableString.length(), 33);
+            spannableStringBuilder.append((CharSequence) spannableString);
+        }
+        if (j3 >= 10) {
+            spannableStringBuilder.append((CharSequence) String.valueOf(j3));
+        } else {
+            spannableStringBuilder.append((CharSequence) "0").append((CharSequence) String.valueOf(j3));
+        }
+        SpannableString spannableString2 = new SpannableString("min");
+        spannableString2.setSpan(new AbsoluteSizeSpan(testSize), 0, spannableString2.length(), 33);
+        spannableString2.setSpan(new ForegroundColorSpan(ColorUtils.getColor(color)), 0, spannableString2.length(), 33);
+        spannableString2.setSpan(new CustomTypefaceSpan(typefaceCreate), 0, spannableString2.length(), 33);
+        spannableStringBuilder.append((CharSequence) spannableString2);
+        return spannableStringBuilder;
+    }
+
+    public static boolean curLanguageRightToLeft() {
+        String language = LanguageUtils.getSystemLanguage().getLanguage();
+        language.hashCode();
+        switch (language) {
+            case "ar":
+            case "iw":
+            case "ur":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    public static Bitmap changeBitmapColor(Bitmap inputBitmap, int color) {
+        Bitmap bitmapCreateBitmap = Bitmap.createBitmap(inputBitmap.getWidth(), inputBitmap.getHeight(), inputBitmap.getConfig());
+        Canvas canvas = new Canvas(bitmapCreateBitmap);
+        Paint paint = new Paint();
+        paint.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+        canvas.drawBitmap(inputBitmap, 0.0f, 0.0f, paint);
+        return bitmapCreateBitmap;
+    }
+
+    public static int checkSelfPermission(Activity context, String permission) {
+        if (ContextCompat.checkSelfPermission(context, permission) == -1) {
+            if (ActivityCompat.shouldShowRequestPermissionRationale(context, permission)) {
+                Log.d("mRxPermissions", "应该显示弹窗");
+                return 1;
+            }
+            Log.d("mRxPermissions", "不在询问弹窗");
+            return 2;
+        }
+        Log.d("mRxPermissions", "以授权");
+        return 0;
+    }
+
+    public static int checkSelfPermission2(Activity context, RxPermissions mRxPermissions, String permission) {
+        if (mRxPermissions.isGranted(permission) || mRxPermissions.isRevoked(permission)) {
+            Log.d("mRxPermissions", "以授权");
+            return 0;
+        }
+        if (ActivityCompat.shouldShowRequestPermissionRationale(context, permission)) {
+            Log.d("mRxPermissions", "应该显示弹窗");
+            return 1;
+        }
+        Log.d("mRxPermissions", "不在询问弹窗");
+        return 2;
+    }
+
+    public static boolean canShowPermissionInstructionsPopup(Activity context, RxPermissions mRxPermissions, String[] permissions) {
+        for (String str : permissions) {
+            if (checkSelfPermission2(context, mRxPermissions, str) == 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static String cBinFile(ModifyWatchInfo watchInfo, int faceType, int deviceCustomerId, String saveFilePath, boolean isSys, int width, int height) {
+        if (isSys) {
+            byte[] bArr = new byte[6];
+            bArr[0] = (byte) watchInfo.getTime_pos();
+            bArr[1] = (byte) watchInfo.getTime_up();
+            bArr[2] = (byte) watchInfo.getTime_down();
+            System.arraycopy(ByteUtil.int2bytes2(bgr565Value(watchInfo.getColor())), 0, bArr, 3, 2);
+            if (faceType == 1) {
+                bArr[5] = 1;
+            } else {
+                bArr[5] = 0;
+            }
+            File file = new File(saveFilePath, "bin" + System.currentTimeMillis() + ".bin");
+            if (!file.exists()) {
+                try {
+                    file.createNewFile();
+                    writeBytesToFile(bArr, file);
+                } catch (IOException e2) {
+                    e2.printStackTrace();
+                }
+            }
+            return file.getAbsolutePath();
+        }
+        return cBinFile(watchInfo, deviceCustomerId, faceType, saveFilePath, width, height);
+    }
+
+    private static void writeBytesToFile(byte[] bs, File filePath) throws IOException {
+        FileOutputStream fileOutputStream = new FileOutputStream(filePath);
+        ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(bs);
+        byte[] bArr = new byte[1024];
+        while (true) {
+            int i2 = byteArrayInputStream.read(bArr);
+            if (i2 != -1) {
+                fileOutputStream.write(bArr, 0, i2);
+            } else {
+                byteArrayInputStream.close();
+                fileOutputStream.close();
+                return;
+            }
+        }
+    }
+
+    private static String cBinFile(ModifyWatchInfo watchInfo, int deviceCustomerId, int pictureType, String saveFilePath, int width, int height) {
+        int i2 = width * height;
+        int i3 = 10;
+        int i4 = (i2 * 2) + 10;
+        Bitmap bitmapResizeImage = resizeImage(watchInfo.getFilePath(), width, height);
+        Log.d("zhou", "width=" + bitmapResizeImage.getWidth() + " height =" + bitmapResizeImage.getHeight());
+        if (bitmapResizeImage.getWidth() != width || bitmapResizeImage.getHeight() != height) {
+            bitmapResizeImage = changeBitmapSize(bitmapResizeImage, width, height);
+        }
+        int[] iArr = new int[i2];
+        bitmapResizeImage.getPixels(iArr, 0, width, 0, 0, width, height);
+        byte[] bArr = new byte[i4];
+        bArr[0] = (byte) watchInfo.getTime_pos();
+        bArr[1] = (byte) watchInfo.getTime_up();
+        bArr[2] = (byte) watchInfo.getTime_down();
+        System.arraycopy(ByteUtil.int2bytes2(bgr565Value(watchInfo.getColor())), 0, bArr, 3, 2);
+        if (pictureType == 0) {
+            bArr[5] = 0;
+        } else if (pictureType == 2) {
+            bArr[5] = 2;
+        }
+        System.arraycopy(ByteUtil.int2bytes2(width), 0, bArr, 6, 2);
+        System.arraycopy(ByteUtil.int2bytes2(height), 0, bArr, 8, 2);
+        for (int i5 = 0; i5 < i2; i5++) {
+            int iRGB888ToRGB565 = RGB888ToRGB565(iArr[i5]);
+            Log.d("zhou", "i=" + i5 + "pixels[i]=" + Integer.toHexString(iArr[i5]) + "p=" + Integer.toHexString(iRGB888ToRGB565) + "bytes =" + Arrays.toString(int2byte2(iRGB888ToRGB565)));
+            System.arraycopy(int2byte2(iRGB888ToRGB565), 0, bArr, i3, 2);
+            i3 += 2;
+        }
+        File file = new File(saveFilePath, "bin" + System.currentTimeMillis() + ".bin");
+        if (!file.exists()) {
+            try {
+                file.createNewFile();
+                writeBytesToFile(bArr, file);
+            } catch (IOException e2) {
+                e2.printStackTrace();
+            }
+        }
+        return file.getAbsolutePath();
+    }
+
+    private static Bitmap resizeImage(String imgPath, int reqWidth, int reqHeight) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(imgPath, options);
+        options.inSampleSize = calculateInSampleSize(options, reqWidth, reqHeight);
+        options.inPreferredConfig = Bitmap.Config.RGB_565;
+        options.inJustDecodeBounds = false;
+        return BitmapFactory.decodeFile(imgPath, options);
+    }
+
+    private static int calculateInSampleSize(BitmapFactory.Options options, int reqWidth, int reqHeight) {
+        int i2 = options.outHeight;
+        int i3 = options.outWidth;
+        if (i2 <= reqHeight && i3 <= reqWidth) {
+            return 1;
+        }
+        int i4 = i3 / reqWidth;
+        int i5 = i2 / reqHeight;
+        return i4 > i5 ? i5 : i4;
+    }
+
+    private static byte[] int2byte2(int res) {
+        return new byte[]{(byte) ((res >> 8) & 255), (byte) (res & 255)};
+    }
+
+    public static BluetoothDevice getRemoteDevice(String address) {
+        return BluetoothUtil.getRemoteDevice(LinWearApplication.getInstance(), address);
+    }
+
+    public static String printBtDeviceInfo(BluetoothDevice device) {
+        return BluetoothUtil.printBtDeviceInfo(LinWearApplication.getInstance(), device);
+    }
+
+    public static boolean isGoogleChannel() {
+        return StringUtils.equals("google", "google");
+    }
+
+    /* JADX WARN: Code duplicated, block: B:34:0x004f A[EXC_TOP_SPLITTER, SYNTHETIC] */
+    /* JADX WARN: Multi-variable type inference failed */
+    /* JADX WARN: Type inference failed for: r0v2 */
+    /* JADX WARN: Type inference failed for: r0v3, types: [java.io.InputStream] */
+    /* JADX WARN: Type inference failed for: r0v4 */
+    public static File copyUri2Cache(Uri uri, String fileName) throws Throwable {
+        InputStream inputStreamOpenInputStream;
+        LogUtils.d("UriUtils", "copyUri2Cache() called");
+        ?? r0 = 0;
+        try {
+            try {
+                inputStreamOpenInputStream = Utils.getApp().getContentResolver().openInputStream(uri);
+                try {
+                    File file = new File(Utils.getApp().getCacheDir(), fileName);
+                    FileIOUtils.writeFileFromIS(file.getAbsolutePath(), inputStreamOpenInputStream);
+                    if (inputStreamOpenInputStream != null) {
+                        try {
+                            inputStreamOpenInputStream.close();
+                            return file;
+                        } catch (IOException e2) {
+                            e2.printStackTrace();
+                        }
+                    }
+                    return file;
+                } catch (FileNotFoundException e3) {
+                    e = e3;
+                    e.printStackTrace();
+                    if (inputStreamOpenInputStream != null) {
+                        try {
+                            inputStreamOpenInputStream.close();
+                        } catch (IOException e4) {
+                            e4.printStackTrace();
+                        }
+                    }
+                    return null;
+                }
+            } catch (FileNotFoundException e5) {
+                e = e5;
+                inputStreamOpenInputStream = null;
+            } catch (Throwable th) {
+                th = th;
+                if (r0 != 0) {
+                    try {
+                        r0.close();
+                    } catch (IOException e6) {
+                        e6.printStackTrace();
+                    }
+                }
+                throw th;
+            }
+        } catch (Throwable th2) {
+            th = th2;
+            r0 = uri;
+            if (r0 != 0) {
+                r0.close();
+            }
+            throw th;
+        }
+    }
+
+    public static void setNotification(Class activity) {
+        PendingIntent activity2;
+        Intent intent = new Intent(LinWearApplication.getInstance(), (Class<?>) activity);
+        intent.setFlags(268468224);
+        if (Build.VERSION.SDK_INT >= 31) {
+            activity2 = PendingIntent.getActivity(LinWearApplication.getInstance(), 0, intent, 67108864);
+        } else {
+            activity2 = PendingIntent.getActivity(LinWearApplication.getInstance(), 0, intent, 134217728);
+        }
+        final int connectState = SharedPreferencesUtil.getInstance().getConnectState();
+        NotificationChannel notificationChannel = null;
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel notificationChannel2 = new NotificationChannel(StringUtils.getString(R.string.app_name), connectState != 0 ? "设备已连接" : "设备未连接", 3);
+            notificationChannel2.enableLights(true);
+            notificationChannel2.setLightColor(-16711936);
+            notificationChannel2.setShowBadge(true);
+            notificationChannel2.setDescription("");
+            notificationChannel2.setLockscreenVisibility(1);
+            notificationChannel2.enableVibration(false);
+            notificationChannel2.setSound(null, null);
+            notificationChannel = notificationChannel2;
+        }
+        CactusCallback cactusCallback = new CactusCallback() { // from class: com.lw.commonsdk.utils.LinWearUtil.4
+            @Override // com.gyf.cactus.callback.CactusCallback
+            public void exitApp() {
+                LogUtils.d("App被杀掉 \n是否需要重连：" + (connectState != 0));
+                if (connectState != 0) {
+                    int sdkType = SharedPreferencesUtil.getInstance().getSdkType();
+                    if (sdkType == 1 || sdkType == 4 || sdkType == 6 || sdkType == 2 || sdkType == 12 || sdkType == 14) {
+                        SdkManager.getInstance().connectDevice(SharedPreferencesUtil.getInstance().getBluetoothAddress(), false, false);
+                    }
+                }
+            }
+
+            @Override // com.gyf.cactus.callback.CactusCallback
+            public void doWork(int i2) {
+                LogUtils.d("保活服务 启动次数：" + i2 + "\n是否需要重连" + (connectState != 0));
+                if (connectState != 0) {
+                    int sdkType = SharedPreferencesUtil.getInstance().getSdkType();
+                    if (sdkType == 1 || sdkType == 4 || sdkType == 6 || sdkType == 2 || sdkType == 12 || sdkType == 14) {
+                        SdkManager.getInstance().connectDevice(SharedPreferencesUtil.getInstance().getBluetoothAddress(), false, false);
+                    }
+                }
+            }
+
+            @Override // com.gyf.cactus.callback.CactusCallback
+            public void onScreen(boolean isScreen) {
+                LogUtils.d("是否锁屏：" + isScreen);
+                SdkManager.getInstance().isStartWork(isScreen);
+            }
+
+            @Override // com.gyf.cactus.callback.CactusCallback
+            public void onStop() {
+                LogUtils.d("保活服务停止运行");
+            }
+        };
+        boolean zIsRunning = Cactus.getInstance().isRunning(LinWearApplication.getInstance());
+        LogUtils.d("通知栏Title：" + (connectState == 0 ? StringUtils.getString(R.string.app_name) : SharedPreferencesUtil.getInstance().getConnectName()) + "\n是否运行中：" + zIsRunning + "\n监听器个数：" + Cactus.getInstance().getCallbackSize());
+        if (zIsRunning) {
+            Cactus.getInstance().isDebug(false).setTitle(connectState == 0 ? StringUtils.getString(R.string.app_name) : SharedPreferencesUtil.getInstance().getConnectName()).setSmallIcon(R.mipmap.ic_notice_logo).setLargeIcon(R.mipmap.ic_launcher).setContent(StringUtils.getString(connectState == 1 ? R.string.public_already_connect_device : R.string.public_disconnect_device)).addCallback(cactusCallback).updateNotification(LinWearApplication.getInstance());
+        } else {
+            Cactus.getInstance().isDebug(false).setChannelId(StringUtils.getString(R.string.app_name)).setSmallIcon(R.mipmap.ic_notice_logo).setPendingIntent(activity2).setServiceId(C.APP_SERVICE_ID).setBackgroundMusicEnabled(false).hideNotification(false).hideNotificationAfterO(false).setOnePixEnabled(true).setChannelName(StringUtils.getString(R.string.app_name)).setTitle(connectState == 0 ? StringUtils.getString(R.string.app_name) : SharedPreferencesUtil.getInstance().getConnectName()).setMusicEnabled(false).setNotificationChannel(notificationChannel).setContent(StringUtils.getString(connectState == 1 ? R.string.public_already_connect_device : R.string.public_disconnect_device)).setLargeIcon(R.mipmap.ic_launcher).addCallback(cactusCallback).register(LinWearApplication.getInstance());
+        }
+    }
+
+    public static long calculateCRC32(String filePath) {
+        CRC32 crc32 = new CRC32();
+        try {
+            FileInputStream fileInputStream = new FileInputStream(filePath);
+            try {
+                byte[] bArr = new byte[1024];
+                while (true) {
+                    int i2 = fileInputStream.read(bArr);
+                    if (i2 == -1) {
+                        break;
+                    }
+                    crc32.update(bArr, 0, i2);
+                    e.printStackTrace();
+                    return crc32.getValue();
+                }
+                fileInputStream.close();
+            } catch (Throwable th) {
+                try {
+                    fileInputStream.close();
+                } catch (Throwable th2) {
+                    th.addSuppressed(th2);
+                }
+                throw th;
+            }
+        } catch (Exception e2) {
+            e2.printStackTrace();
+        }
+        return crc32.getValue();
+    }
+
+    public static int getStringByteLength(String input, String charset) {
+        try {
+            return input.getBytes(Charset.forName(charset)).length;
+        } catch (Exception e2) {
+            throw new IllegalArgumentException("Invalid charset: " + charset, e2);
+        }
+    }
+
+    public static String truncateStringByByteLength(String input, int maxByteLength, Charset charset) {
+        StringBuilder sb = new StringBuilder();
+        int length = 0;
+        for (char c2 : input.toCharArray()) {
+            try {
+                length += String.valueOf(c2).getBytes(charset).length;
+                if (length > maxByteLength) {
+                    break;
+                }
+                sb.append(c2);
+            } catch (Exception e2) {
+                throw new IllegalArgumentException("Error encoding character with charset: " + charset, e2);
+            }
+        }
+        return sb.toString();
+    }
+
+    public static String hexToBinary(String hexString) {
+        byte[] bArrHexString2Bytes = ConvertUtils.hexString2Bytes(hexString);
+        StringBuilder sb = new StringBuilder();
+        for (byte b2 : bArrHexString2Bytes) {
+            String binaryString = Integer.toBinaryString(b2 & 255);
+            while (binaryString.length() < 8) {
+                binaryString = "0" + binaryString;
+            }
+            sb.append(binaryString);
+        }
+        return sb.toString();
+    }
+
+    public static boolean isOne(String binaryString, int index) {
+        return index >= 0 && index < binaryString.length() && binaryString.charAt(index) == '1';
+    }
+
+    public static boolean isChine() {
+        CountryEntity countryEntityLoad = DbManager.getDaoSession().getCountryEntityDao().load(1L);
+        if (countryEntityLoad != null) {
+            return (StringUtils.equals("OnWear Pro", StringUtils.getString(R.string.app_name)) || StringUtils.equals("营动健康", StringUtils.getString(R.string.app_name))) && countryEntityLoad.getCountryId() == 217;
+        }
+        return false;
+    }
+
+    public static String curLanguageTag() {
+        return Locale.getDefault().toLanguageTag();
+    }
+}
