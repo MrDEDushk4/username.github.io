@@ -1,0 +1,3365 @@
+package com.fission.wear.sdk.v2.parse;
+
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import cn.hutool.core.text.StrPool;
+import com.blankj.utilcode.util.CacheDoubleUtils;
+import com.blankj.utilcode.util.FileIOUtils;
+import com.blankj.utilcode.util.FileUtils;
+import com.blankj.utilcode.util.LogUtils;
+import com.blankj.utilcode.util.SPUtils;
+import com.fission.wear.sdk.v2.bean.AuthorizationCode;
+import com.fission.wear.sdk.v2.bean.BloodComponentModel;
+import com.fission.wear.sdk.v2.bean.BloodComponentModel.BloodComponent;
+import com.fission.wear.sdk.v2.bean.BloodComponentPara;
+import com.fission.wear.sdk.v2.bean.BloodPressurePara;
+import com.fission.wear.sdk.v2.bean.BloodSugarComponentModel;
+import com.fission.wear.sdk.v2.bean.BloodSugarComponentPara;
+import com.fission.wear.sdk.v2.bean.DiskSpaceInfo;
+import com.fission.wear.sdk.v2.bean.DownloadFileInfo;
+import com.fission.wear.sdk.v2.bean.FissionAlarmCache;
+import com.fission.wear.sdk.v2.bean.HbModelPara;
+import com.fission.wear.sdk.v2.bean.HbModelShockRecord;
+import com.fission.wear.sdk.v2.bean.HrpsDetailRecord;
+import com.fission.wear.sdk.v2.bean.HrpsDetailRecord.Detail;
+import com.fission.wear.sdk.v2.bean.HsDialInfo;
+import com.fission.wear.sdk.v2.bean.HsJsFileInfo;
+import com.fission.wear.sdk.v2.bean.HsMultimediaFileInfo;
+import com.fission.wear.sdk.v2.bean.MeetingFileInfo;
+import com.fission.wear.sdk.v2.bean.NfcCardInfo;
+import com.fission.wear.sdk.v2.bean.NotesReminders;
+import com.fission.wear.sdk.v2.bean.OfflineVoiceInfo;
+import com.fission.wear.sdk.v2.bean.QuickReply;
+import com.fission.wear.sdk.v2.bean.RingtoneSetting;
+import com.fission.wear.sdk.v2.bean.SnAndCmeiInfo;
+import com.fission.wear.sdk.v2.bean.SportListInfo;
+import com.fission.wear.sdk.v2.bean.SystemFunctionSwitch;
+import com.fission.wear.sdk.v2.constant.CacheDoubleKey;
+import com.fission.wear.sdk.v2.constant.FissionConstant;
+import com.fission.wear.sdk.v2.constant.SpKey;
+import com.fission.wear.sdk.v2.utils.FissionLogUtils;
+import com.sifli.siflidfu.constants.SerialTrans;
+import com.szfission.wear.sdk.bean.AirPressureRecord;
+import com.szfission.wear.sdk.bean.AirPressureRecord.Detail;
+import com.szfission.wear.sdk.bean.BloodPressureRecord;
+import com.szfission.wear.sdk.bean.BloodPressureRecord.Detail;
+import com.szfission.wear.sdk.bean.DaysReport;
+import com.szfission.wear.sdk.bean.ExerGpsDetail;
+import com.szfission.wear.sdk.bean.ExerGpsDetail.Detail;
+import com.szfission.wear.sdk.bean.ExerciseDetail;
+import com.szfission.wear.sdk.bean.ExerciseDetailRecord;
+import com.szfission.wear.sdk.bean.ExerciseList;
+import com.szfission.wear.sdk.bean.ExerciseReport;
+import com.szfission.wear.sdk.bean.ExerciseReportDetail;
+import com.szfission.wear.sdk.bean.FissionAlarm;
+import com.szfission.wear.sdk.bean.HandMeasureInfoBean;
+import com.szfission.wear.sdk.bean.HardWareInfo;
+import com.szfission.wear.sdk.bean.HeartRateRecord;
+import com.szfission.wear.sdk.bean.HoursReport;
+import com.szfission.wear.sdk.bean.HrDetectPara;
+import com.szfission.wear.sdk.bean.HrWarnPara;
+import com.szfission.wear.sdk.bean.MeasureInfo;
+import com.szfission.wear.sdk.bean.MentalStressRecord;
+import com.szfission.wear.sdk.bean.MentalStressRecord.Detail;
+import com.szfission.wear.sdk.bean.SedentaryBean;
+import com.szfission.wear.sdk.bean.SleepRecord;
+import com.szfission.wear.sdk.bean.SleepRecord.Detail;
+import com.szfission.wear.sdk.bean.SleepReport;
+import com.szfission.wear.sdk.bean.Spo2Record;
+import com.szfission.wear.sdk.bean.StepsRecord;
+import com.szfission.wear.sdk.bean.UserInfo;
+import com.szfission.wear.sdk.bean.param.CommunicatGps;
+import com.szfission.wear.sdk.bean.param.DkWaterRemind;
+import com.szfission.wear.sdk.bean.param.DndRemind;
+import com.szfission.wear.sdk.bean.param.FemalePhysiology;
+import com.szfission.wear.sdk.bean.param.HrRateLevel;
+import com.szfission.wear.sdk.bean.param.LiftWristPara;
+import com.szfission.wear.sdk.bean.param.SportsTargetPara;
+import com.szfission.wear.sdk.constant.FissionEnum;
+import com.szfission.wear.sdk.ifs.OnSmallDataCallback;
+import com.szfission.wear.sdk.parse.BigDataCmdID;
+import com.szfission.wear.sdk.parse.BigDataResultCmdID;
+import com.szfission.wear.sdk.parse.CMDHelper;
+import com.szfission.wear.sdk.service.BigDataTaskUtil;
+import com.szfission.wear.sdk.util.DateUtil;
+import com.szfission.wear.sdk.util.HexUtil;
+import com.szfission.wear.sdk.util.NumberUtil;
+import com.szfission.wear.sdk.util.StringUtil;
+import com.yc.pedometer.sdk.ICallbackStatus;
+import com.yc.pedometer.sdk.OnCustomizeSmsReplyListener;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Timer;
+import java.util.TimerTask;
+import org.mozilla.universalchardet.prober.HebrewProber;
+
+/* JADX INFO: loaded from: classes3.dex */
+public class BigDataParseManage implements BigDataResultCmdID {
+    private static final String DIAL_HEAD = "H_WF_FL";
+    private static final String EBOOK_HEAD = "H_TXT_FL";
+    private static final String JS_HEAD = "H_JS_FL";
+    private static final String MEETING_HEAD = "H_MEETING_FL";
+    private static final String MUSIC_HEAD = "H_MP3_FL";
+    private static final long TIMEOUT = 2000;
+    private static final String VIDEO_HEAD = "H_MP4_FL";
+    private static volatile BigDataParseManage bigDataParseManage;
+    private static Timer timer;
+    private String cmdId;
+    private byte[] contentBytes;
+    private int index;
+    private ParseDataListener mParseDataListener;
+    private String protocolVer;
+    private int totalLength;
+    private int multimediaFileType = 0;
+    private Handler handler = new Handler(Looper.getMainLooper());
+    private long lastReceiveTime = 0;
+    private final Map<ParseDataListener, Runnable> timeoutTasks = new HashMap();
+
+    public class a extends TimerTask {
+        @Override // java.util.TimerTask, java.lang.Runnable
+        public void run() {
+            BigDataTaskUtil.getInstance().failed("请求超时,请重试");
+        }
+    }
+
+    public class b implements Comparator {
+        public b() {
+        }
+
+        @Override // java.util.Comparator
+        /* JADX INFO: renamed from: a, reason: merged with bridge method [inline-methods] */
+        public int compare(HoursReport hoursReport, HoursReport hoursReport2) {
+            return hoursReport.getTime() - hoursReport2.getTime();
+        }
+    }
+
+    public class c implements Comparator {
+        public c() {
+        }
+
+        @Override // java.util.Comparator
+        /* JADX INFO: renamed from: a, reason: merged with bridge method [inline-methods] */
+        public int compare(SleepRecord sleepRecord, SleepRecord sleepRecord2) {
+            return sleepRecord.getUtcTime() - sleepRecord2.getUtcTime();
+        }
+    }
+
+    public class d implements Comparator {
+        public d() {
+        }
+
+        @Override // java.util.Comparator
+        /* JADX INFO: renamed from: a, reason: merged with bridge method [inline-methods] */
+        public int compare(ExerciseList exerciseList, ExerciseList exerciseList2) {
+            return exerciseList.getTime() - exerciseList2.getTime();
+        }
+    }
+
+    public class e implements Comparator {
+        public e() {
+        }
+
+        @Override // java.util.Comparator
+        /* JADX INFO: renamed from: a, reason: merged with bridge method [inline-methods] */
+        public int compare(ExerciseReport exerciseReport, ExerciseReport exerciseReport2) {
+            return exerciseReport.getUtcTime() - exerciseReport2.getUtcTime();
+        }
+    }
+
+    public class f implements Comparator {
+        public f() {
+        }
+
+        @Override // java.util.Comparator
+        /* JADX INFO: renamed from: a, reason: merged with bridge method [inline-methods] */
+        public int compare(HeartRateRecord heartRateRecord, HeartRateRecord heartRateRecord2) {
+            return heartRateRecord.getTime() == heartRateRecord2.getTime() ? heartRateRecord2.getHrList().size() - heartRateRecord.getHrList().size() : (int) (heartRateRecord.getTime() - heartRateRecord2.getTime());
+        }
+    }
+
+    public class g implements Comparator {
+        public g() {
+        }
+
+        @Override // java.util.Comparator
+        /* JADX INFO: renamed from: a, reason: merged with bridge method [inline-methods] */
+        public int compare(Spo2Record spo2Record, Spo2Record spo2Record2) {
+            return spo2Record.getTime() == spo2Record2.getTime() ? spo2Record2.getSpList().size() - spo2Record.getSpList().size() : spo2Record.getTime() - spo2Record2.getTime();
+        }
+    }
+
+    public class h implements Comparator {
+        public h() {
+        }
+
+        @Override // java.util.Comparator
+        /* JADX INFO: renamed from: a, reason: merged with bridge method [inline-methods] */
+        public int compare(ExerciseDetail exerciseDetail, ExerciseDetail exerciseDetail2) {
+            return exerciseDetail.getTime() - exerciseDetail2.getTime();
+        }
+    }
+
+    public class i implements Comparator {
+        public i() {
+        }
+
+        @Override // java.util.Comparator
+        /* JADX INFO: renamed from: a, reason: merged with bridge method [inline-methods] */
+        public int compare(ExerGpsDetail exerGpsDetail, ExerGpsDetail exerGpsDetail2) {
+            return exerGpsDetail.getTime() - exerGpsDetail2.getTime();
+        }
+    }
+
+    private static void cancelTimer() {
+        Timer timer2 = timer;
+        if (timer2 != null) {
+            timer2.cancel();
+            timer = null;
+        }
+    }
+
+    private Runnable createTimeoutRunnable(final ParseDataListener parseDataListener) {
+        return new Runnable() { // from class: com.fission.wear.sdk.v2.parse.BigDataParseManage$$ExternalSyntheticLambda1
+            @Override // java.lang.Runnable
+            public final void run() {
+                this.f$0.m6633x1d5b62ff(parseDataListener);
+            }
+        };
+    }
+
+    public static BigDataParseManage getInstance() {
+        if (bigDataParseManage == null) {
+            synchronized (BigDataParseManage.class) {
+                if (bigDataParseManage == null) {
+                    bigDataParseManage = new BigDataParseManage();
+                }
+            }
+        }
+        return bigDataParseManage;
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    /* JADX INFO: renamed from: handleTimeout, reason: merged with bridge method [inline-methods] */
+    public void m6633x1d5b62ff(ParseDataListener parseDataListener) {
+        if (System.currentTimeMillis() - this.lastReceiveTime >= 2000) {
+            saveCachedMeetingFiles(parseDataListener);
+        }
+    }
+
+    private boolean isBitOne(int i2, int i3) {
+        return ((i2 >> (7 - i3)) & 1) == 1;
+    }
+
+    static /* synthetic */ int lambda$parseBloodSugarRecord$1(BloodSugarComponentModel bloodSugarComponentModel, BloodSugarComponentModel bloodSugarComponentModel2) {
+        return bloodSugarComponentModel.getTime() == bloodSugarComponentModel2.getTime() ? bloodSugarComponentModel2.getBloodComponentList().size() - bloodSugarComponentModel.getBloodComponentList().size() : (int) (bloodSugarComponentModel.getTime() - bloodSugarComponentModel2.getTime());
+    }
+
+    private void parseBooleanEmptyCallback() {
+        OnSmallDataCallback onSmallDataCallback = (OnSmallDataCallback) BigDataTaskUtil.getBaseCallback(OnSmallDataCallback.class);
+        if (onSmallDataCallback != null) {
+            onSmallDataCallback.OnEmptyResult();
+        }
+    }
+
+    private DiskSpaceInfo parseDiskSpaceInfo(byte[] bArr) {
+        DiskSpaceInfo diskSpaceInfo = new DiskSpaceInfo();
+        long longHighEnd = NumberUtil.parseLongHighEnd(bArr, 0, 4);
+        long numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 4, 8);
+        long longHighEnd2 = NumberUtil.parseLongHighEnd(bArr, 8, 12);
+        long numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 12, 16);
+        long longHighEnd3 = NumberUtil.parseLongHighEnd(bArr, 16, 20);
+        long numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 20, 24);
+        long numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 24, 28);
+        long numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, 28, 32);
+        diskSpaceInfo.setTotalSystemSpace(longHighEnd);
+        diskSpaceInfo.setUsedSystemSpace(numberHighEnd);
+        diskSpaceInfo.setTotalDialSpace(longHighEnd2);
+        diskSpaceInfo.setUsedDialSpace(numberHighEnd2);
+        diskSpaceInfo.setTotalJsAppSpace(longHighEnd3);
+        diskSpaceInfo.setUsedJsAppSpace(numberHighEnd3);
+        diskSpaceInfo.setTotalMedia(numberHighEnd4);
+        diskSpaceInfo.setUsedMedia(numberHighEnd5);
+        return diskSpaceInfo;
+    }
+
+    private void parseFirmwareProtocols(byte[] bArr, int i2, String str) {
+        if (bArr == null) {
+            return;
+        }
+        int length = bArr.length;
+        boolean z = true;
+        if (length > 134) {
+            try {
+                int i3 = bArr[134] & 255;
+                SPUtils.getInstance().put(FissionEnum.SUPPORT_ZONE, isBitOne(i3, 0));
+                SPUtils.getInstance().put(SpKey.SUPPORT_COMPRESSED_DIALS, isBitOne(i3, 1));
+                SPUtils.getInstance().put(SpKey.SUPPORT_QUICK_REPLY, isBitOne(i3, 2));
+                SPUtils.getInstance().put(SpKey.SUPPORT_GPS_SPORTS, isBitOne(i3, 3));
+                SPUtils.getInstance().put(SpKey.SUPPORT_14_DAYS_WEATHER, isBitOne(i3, 4));
+                SPUtils.getInstance().put(SpKey.SUPPORT_SPORTS_PUSH, isBitOne(i3, 5));
+                SPUtils.getInstance().put(SpKey.SUPPORT_NEW_WEATHER, isBitOne(i3, 6));
+                SPUtils.getInstance().put(SpKey.SUPPORT_CALL_CONTACT, isBitOne(i3, 7));
+            } catch (Exception e2) {
+                FissionLogUtils.e("解析固件功能位异常: " + e2.getMessage());
+                resetAllToDefault();
+                return;
+            }
+        }
+        if (length > 135) {
+            int i4 = bArr[135] & 255;
+            SPUtils.getInstance().put(SpKey.SUPPORT_SPORT_HEART_RATE_WARN, isBitOne(i4, 0));
+            SPUtils.getInstance().put(SpKey.SUPPORT_SPORT_TARGET, isBitOne(i4, 1));
+            SPUtils.getInstance().put(SpKey.SUPPORT_DND_MODE, isBitOne(i4, 2));
+            SPUtils.getInstance().put(SpKey.SUPPORT_ONLINE_DIAL_03F4, isBitOne(i4, 4));
+            SPUtils.getInstance().put(SpKey.SUPPORT_WRIST_LIFT_TIME, isBitOne(i4, 5));
+            SPUtils.getInstance().put(SpKey.IS_IC_TYPE_8763E, isBitOne(i4, 6));
+            SPUtils.getInstance().put(SpKey.SUPPORT_APP_PUSH_CLOCK, isBitOne(i4, 7));
+        }
+        if (length > 136) {
+            int i5 = bArr[136] & 255;
+            SPUtils.getInstance().put(SpKey.SUPPORT_CLOCK_REMARK, isBitOne(i5, 0));
+            SPUtils.getInstance().put(SpKey.SUPPORT_10_CLOCKS, isBitOne(i5, 1));
+            SPUtils.getInstance().put(SpKey.SUPPORT_OTA_FSS_RESULT, isBitOne(i5, 2));
+            SPUtils.getInstance().put(SpKey.SUPPORT_PUSH_MUSIC_PLAYER, isBitOne(i5, 3));
+            SPUtils.getInstance().put(SpKey.SUPPORT_CALL_AUDIO_SWITCH_SETTINGS, isBitOne(i5, 4));
+            SPUtils.getInstance().put(SpKey.SUPPORT_AUTO_DETECT_SWITCH_SETTINGS, isBitOne(i5, 5));
+            SPUtils.getInstance().put(SpKey.SUPPORT_BLOOD_PRESSURE, isBitOne(i5, 6));
+            SPUtils.getInstance().put(SpKey.SUPPORT_MENTAL_STRESS, isBitOne(i5, 7));
+        }
+        if (length > 137) {
+            int i6 = bArr[137] & 255;
+            SPUtils.getInstance().put(SpKey.SUPPORT_EXERCISE_MORE_PUSH, isBitOne(i6, 0));
+            SPUtils.getInstance().put(SpKey.SUPPORT_SET_HR_DETECTION_SWITCH, isBitOne(i6, 1));
+            SPUtils.getInstance().put(SpKey.SUPPORT_SET_BO_DETECTION_SWITCH, isBitOne(i6, 2));
+            SPUtils.getInstance().put(SpKey.SUPPORT_SET_BP_DETECTION_SWITCH, isBitOne(i6, 3));
+            SPUtils.getInstance().put(SpKey.SUPPORT_SET_MS_DETECTION_SWITCH, isBitOne(i6, 4));
+            SPUtils.getInstance().put(SpKey.SUPPORT_DEVICE_SYSTEM_SETTING, isBitOne(i6, 5));
+            SPUtils.getInstance().put(SpKey.SUPPORT_NAP, !isBitOne(i6, 6));
+            SPUtils.getInstance().put(SpKey.SUPPORT_ANTI_ALIASING, isBitOne(i6, 7));
+        }
+        if ((i2 == 1 || i2 == 2) && length > 163) {
+            int i7 = bArr[160] & 255;
+            SPUtils.getInstance().put(SpKey.SUPPORT_OTA_CHECK_ADP, isBitOne(i7, 0));
+            SPUtils.getInstance().put(SpKey.SUPPORT_GET_HARDFAULT, isBitOne(i7, 1));
+            SPUtils.getInstance().put(SpKey.SUPPORT_DAIL_CRC_CHECKSUM, isBitOne(i7, 2));
+            SPUtils.getInstance().put(SpKey.SUPPORT_RESTING_HEART_RATE, isBitOne(i7, 3));
+            SPUtils.getInstance().put(SpKey.SUPPORT_DEVICE_GPS, isBitOne(i7, 4));
+            SPUtils.getInstance().put(SpKey.SUPPORT_PATCH_VERSION, isBitOne(i7, 5));
+            SPUtils.getInstance().put(SpKey.SUPPORT_NOTES_REMINDERS, isBitOne(i7, 6));
+            SPUtils.getInstance().put(SpKey.SUPPORT_SOS_CONTACT, isBitOne(i7, 7));
+            int i8 = bArr[161] & 255;
+            SPUtils.getInstance().put(SpKey.SUPPORT_WEATHER_CITY_INFO, isBitOne(i8, 0));
+            SPUtils.getInstance().put(SpKey.SUPPORT_JS_APP, isBitOne(i8, 1));
+            SPUtils.getInstance().put(SpKey.SUPPORT_CONTACT_CONFIG, isBitOne(i8, 2));
+            SPUtils.getInstance().put(SpKey.SUPPORT_MULTIMEDIA, isBitOne(i8, 3));
+            SPUtils.getInstance().put(SpKey.SUPPORT_VIDEO_DIAL, isBitOne(i8, 4));
+            SPUtils.getInstance().put(SpKey.SUPPORT_PUSH_MSG_LENGTH_CONFIG, isBitOne(i8, 5));
+            SPUtils.getInstance().put(SpKey.SUPPORT_MSC_ABSOLUTE_VALUE, isBitOne(i8, 6));
+            SPUtils.getInstance().put(SpKey.SUPPORT_RINGTONE_SETTING, isBitOne(i8, 7));
+            int i9 = bArr[162] & 255;
+            SPUtils.getInstance().put(SpKey.SUPPORT_DEVICE_OFFLINE_LOG, isBitOne(i9, 0));
+            SPUtils.getInstance().put(SpKey.SUPPORT_AGPS_MERGE_FILES, isBitOne(i9, 2));
+            SPUtils.getInstance().put(SpKey.SUPPORT_VOLUME_COMPENSATION, isBitOne(i9, 3));
+            SPUtils.getInstance().put(SpKey.SUPPORT_JSI_UUID, isBitOne(i9, 4));
+            SPUtils.getInstance().put(SpKey.SUPPORT_OFFLINE_VOICE, isBitOne(i9, 5));
+            SPUtils.getInstance().put(SpKey.SUPPORT_AUDIO_OPUS, isBitOne(i9, 6));
+            SPUtils.getInstance().put(SpKey.SUPPORT_MEETING_FILE, isBitOne(i9, 7));
+            int i10 = bArr[163] & 255;
+            SPUtils.getInstance().put(SpKey.SUPPORT_WATCH_PHOTO_ALBUM, isBitOne(i10, 0));
+            SPUtils.getInstance().put(SpKey.SUPPORT_MULTIMEDIA_EBOOK, !isBitOne(i10, 1));
+            SPUtils.getInstance().put(SpKey.SUPPORT_MULTIMEDIA_MUSIC, !isBitOne(i10, 2));
+            SPUtils.getInstance().put(SpKey.SUPPORT_MULTIMEDIA_VIDEO, !isBitOne(i10, 3));
+            SPUtils.getInstance().put(SpKey.SUPPORT_MOTION_SENSING_GAMES, isBitOne(i10, 4));
+            SPUtils.getInstance().put(SpKey.SUPPORT_AFLASH_PAY, isBitOne(i10, 5));
+            SPUtils.getInstance().put(SpKey.SUPPORT_INDEPENDENT_AI_DIAL, isBitOne(i10, 6));
+        }
+        if (i2 != 2 || length <= 349) {
+            return;
+        }
+        int i11 = bArr[348] & 255;
+        SPUtils.getInstance().put(SpKey.SUPPORT_NFC, isBitOne(i11, 0));
+        SPUtils.getInstance().put(SpKey.SUPPORT_AIR_PRESSURE, isBitOne(i11, 1));
+        SPUtils.getInstance().put(SpKey.SUPPORT_WX, isBitOne(i11, 2));
+        SPUtils.getInstance().put(SpKey.SUPPORT_BLOOD, isBitOne(i11, 3));
+        SPUtils.getInstance().put(SpKey.SUPPORT_BLOOD_SUGAR, isBitOne(i11, 4));
+        SPUtils.getInstance().put(SpKey.SUPPORT_SET_BLOOD_DETECTION_SWITCH, isBitOne(i11, 5));
+        SPUtils.getInstance().put(SpKey.SUPPORT_SET_BS_DETECTION_SWITCH, isBitOne(i11, 6));
+        SPUtils.getInstance().put(SpKey.SUPPORT_PRIVATE_BLOOD_SWITCH, isBitOne(i11, 7));
+        int i12 = bArr[349] & 255;
+        SPUtils.getInstance().put(SpKey.SUPPORT_PRIVATE_BLOOD_SUGAR_SWITCH, isBitOne(i12, 0));
+        SPUtils.getInstance().put(SpKey.SUPPORT_PRIVATE_BLOOD_PRESSURE_SWITCH, isBitOne(i12, 1));
+        boolean zIsBitOne = isBitOne(i12, 1);
+        if (!"11303".equals(str) && !"Q1607".equals(str)) {
+            z = zIsBitOne;
+        }
+        SPUtils.getInstance().put(SpKey.SUPPORT_WHATSAPP, z);
+    }
+
+    private CommunicatGps parseGpsSportData(byte[] bArr) {
+        CommunicatGps communicatGps = new CommunicatGps();
+        if (bArr != null && bArr.length == 82) {
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 20, 24);
+            int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 56, 57);
+            int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 57, 58);
+            int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 58, 59);
+            int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, 70, 71);
+            int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr, 59, 60);
+            int numberHighEnd7 = NumberUtil.parseNumberHighEnd(bArr, 60, 62);
+            int numberHighEnd8 = NumberUtil.parseNumberHighEnd(bArr, 62, 64);
+            int numberHighEnd9 = NumberUtil.parseNumberHighEnd(bArr, 64, 66);
+            int numberHighEnd10 = NumberUtil.parseNumberHighEnd(bArr, 66, 68);
+            int numberHighEnd11 = NumberUtil.parseNumberHighEnd(bArr, 68, 70);
+            communicatGps.setTotalStep(numberHighEnd);
+            communicatGps.setWatchMaxHr(numberHighEnd2);
+            communicatGps.setWatchMinHr(numberHighEnd3);
+            communicatGps.setWatchRealAvgHr(numberHighEnd4);
+            communicatGps.setWatchRealHr(numberHighEnd5);
+            communicatGps.setWatchHrLimit(numberHighEnd6);
+            communicatGps.setWarmUpEsTime(numberHighEnd7);
+            communicatGps.setFatBurningTime(numberHighEnd8);
+            communicatGps.setAerobicEnduranceTime(numberHighEnd9);
+            communicatGps.setHighAerobicEnduranceTime(numberHighEnd10);
+            communicatGps.setAnaerobicTime(numberHighEnd11);
+        }
+        return communicatGps;
+    }
+
+    private void parseHandMeasureInfo(byte[] bArr) {
+    }
+
+    private HardWareInfo parseHardwareInfo(byte[] bArr) {
+        int i2;
+        int i3;
+        int i4;
+        int i5;
+        int i6;
+        int i7;
+        int i8;
+        int i9;
+        int i10;
+        int i11;
+        int i12;
+        int numberHighEnd;
+        int numberHighEnd2;
+        int i13;
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 0, 1);
+        int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 1, 2);
+        String strByteToString = StringUtil.byteToString(bArr, 4, 10);
+        String strByteToString2 = StringUtil.byteToString(bArr, 10, 24);
+        String strByteToString3 = StringUtil.byteToString(bArr, 24, 32);
+        String strByteToString4 = StringUtil.byteToString(bArr, 32, 40);
+        String strByteToString5 = StringUtil.byteToString(bArr, 40, 48);
+        String strByteToString6 = StringUtil.byteToString(bArr, 48, 72);
+        int iByteToInt = NumberUtil.byteToInt(bArr, 72, 76);
+        String strByteToString7 = StringUtil.byteToString(bArr, 76, 96);
+        String strByteToString8 = StringUtil.byteToString(bArr, 96, 116);
+        String strByteToString9 = StringUtil.byteToString(bArr, 116, 124);
+        int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, 108, 110);
+        int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr, 110, 112);
+        int numberHighEnd7 = NumberUtil.parseNumberHighEnd(bArr, 112, 114);
+        int numberHighEnd8 = NumberUtil.parseNumberHighEnd(bArr, 114, 116);
+        String strByteToString10 = StringUtil.byteToString(bArr, 138, 146);
+        int numberHighEnd9 = NumberUtil.parseNumberHighEnd(bArr, 146, 147);
+        int numberHighEnd10 = NumberUtil.parseNumberHighEnd(bArr, 147, 148);
+        if (numberHighEnd3 != 1) {
+            i2 = numberHighEnd10;
+            if (numberHighEnd3 == 2) {
+                int numberHighEnd11 = NumberUtil.parseNumberHighEnd(bArr, 164, ICallbackStatus.ECG_DATA_SYNC_FAIL);
+                int numberHighEnd12 = NumberUtil.parseNumberHighEnd(bArr, ICallbackStatus.ECG_DATA_SYNC_FAIL, 172);
+                int numberHighEnd13 = NumberUtil.parseNumberHighEnd(bArr, 172, 176);
+                int numberHighEnd14 = NumberUtil.parseNumberHighEnd(bArr, 176, ICallbackStatus.FINISH_CAMERA);
+                int numberHighEnd15 = NumberUtil.parseNumberHighEnd(bArr, OnCustomizeSmsReplyListener.SEND_SMS_WHETHER_SUCCESSFULLY_COMMAND_OK, OnCustomizeSmsReplyListener.RECEIVE_SMS_NUMBER_CONTENT);
+                int numberHighEnd16 = NumberUtil.parseNumberHighEnd(bArr, OnCustomizeSmsReplyListener.RECEIVE_SMS_NUMBER_CONTENT, 220);
+                int numberHighEnd17 = NumberUtil.parseNumberHighEnd(bArr, 220, 221);
+                int numberHighEnd18 = NumberUtil.parseNumberHighEnd(bArr, 221, 222);
+                int numberHighEnd19 = NumberUtil.parseNumberHighEnd(bArr, 222, 223);
+                int numberHighEnd20 = NumberUtil.parseNumberHighEnd(bArr, 228, 232);
+                int numberHighEnd21 = NumberUtil.parseNumberHighEnd(bArr, 232, 236);
+                int numberHighEnd22 = NumberUtil.parseNumberHighEnd(bArr, 312, 313);
+                numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 313, 314);
+                i3 = numberHighEnd11;
+                i4 = numberHighEnd12;
+                i12 = numberHighEnd20;
+                i10 = numberHighEnd18;
+                i9 = numberHighEnd17;
+                i8 = numberHighEnd16;
+                i7 = numberHighEnd15;
+                i5 = numberHighEnd13;
+                i6 = numberHighEnd14;
+                i11 = numberHighEnd19;
+                numberHighEnd = numberHighEnd21;
+                i13 = numberHighEnd22;
+            } else {
+                i3 = 0;
+                i4 = 0;
+                i5 = 0;
+                i6 = 0;
+                i7 = 0;
+                i8 = 0;
+                i9 = 0;
+                i10 = 0;
+                i11 = 0;
+                i12 = 0;
+                numberHighEnd = 0;
+            }
+            FissionLogUtils.d("wl", "固件芯片类型：" + numberHighEnd4);
+            SPUtils.getInstance().put(SpKey.CHIP_CHANNEL_TYPE, numberHighEnd4);
+            parseFirmwareProtocols(bArr, numberHighEnd3, strByteToString9);
+            HardWareInfo hardWareInfo = new HardWareInfo();
+            hardWareInfo.setBodyVersion(numberHighEnd3);
+            hardWareInfo.setChannelType(numberHighEnd4);
+            hardWareInfo.setHardWareTag(strByteToString);
+            hardWareInfo.setDeviceMac(strByteToString2);
+            hardWareInfo.setHardwareVersion(strByteToString3);
+            hardWareInfo.setFirmwareVersion(strByteToString4);
+            hardWareInfo.setAgreementVersion(strByteToString5);
+            hardWareInfo.setDeviceName(strByteToString6);
+            hardWareInfo.setDeviceId(iByteToInt);
+            hardWareInfo.setSn(strByteToString7);
+            hardWareInfo.setUpdateTime(strByteToString8);
+            hardWareInfo.setAdapterNum(strByteToString9);
+            hardWareInfo.setDeviceWidth(numberHighEnd5);
+            hardWareInfo.setDeviceHigh(numberHighEnd6);
+            hardWareInfo.setThumbnailWidth(numberHighEnd7);
+            hardWareInfo.setThumbnailHigh(numberHighEnd8);
+            hardWareInfo.setDialShape(numberHighEnd9);
+            hardWareInfo.setUiVersion(strByteToString10);
+            hardWareInfo.setPushSportNum(i2);
+            hardWareInfo.setHfOffsetAddress(i3);
+            hardWareInfo.setHfLength(i4);
+            hardWareInfo.setSpOffsetAddress(i5);
+            hardWareInfo.setSpLength(i6);
+            hardWareInfo.setMaxContact(i7);
+            hardWareInfo.setMaxSosContact(i8);
+            hardWareInfo.setMaxRingtoneMsg(i9);
+            hardWareInfo.setMaxRingtoneCall(i10);
+            hardWareInfo.setMaxRingtoneClock(i11);
+            hardWareInfo.setNandFlashID(i12);
+            hardWareInfo.setNorFlashID(numberHighEnd);
+            hardWareInfo.setDialRoundedCorners(i13);
+            hardWareInfo.setPreviewRoundedCorners(numberHighEnd2);
+            return hardWareInfo;
+        }
+        i2 = numberHighEnd10;
+        int numberHighEnd23 = NumberUtil.parseNumberHighEnd(bArr, 164, ICallbackStatus.ECG_DATA_SYNC_FAIL);
+        int numberHighEnd24 = NumberUtil.parseNumberHighEnd(bArr, ICallbackStatus.ECG_DATA_SYNC_FAIL, 172);
+        int numberHighEnd25 = NumberUtil.parseNumberHighEnd(bArr, 172, 176);
+        int numberHighEnd26 = NumberUtil.parseNumberHighEnd(bArr, 176, ICallbackStatus.FINISH_CAMERA);
+        int numberHighEnd27 = NumberUtil.parseNumberHighEnd(bArr, OnCustomizeSmsReplyListener.SEND_SMS_WHETHER_SUCCESSFULLY_COMMAND_OK, OnCustomizeSmsReplyListener.RECEIVE_SMS_NUMBER_CONTENT);
+        int numberHighEnd28 = NumberUtil.parseNumberHighEnd(bArr, OnCustomizeSmsReplyListener.RECEIVE_SMS_NUMBER_CONTENT, 220);
+        int numberHighEnd29 = NumberUtil.parseNumberHighEnd(bArr, 220, 221);
+        int numberHighEnd30 = NumberUtil.parseNumberHighEnd(bArr, 221, 222);
+        int numberHighEnd31 = NumberUtil.parseNumberHighEnd(bArr, 222, 223);
+        int numberHighEnd32 = NumberUtil.parseNumberHighEnd(bArr, 228, 232);
+        numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 232, 236);
+        i3 = numberHighEnd23;
+        i12 = numberHighEnd32;
+        i10 = numberHighEnd30;
+        i9 = numberHighEnd29;
+        i8 = numberHighEnd28;
+        i7 = numberHighEnd27;
+        i5 = numberHighEnd25;
+        i4 = numberHighEnd24;
+        i6 = numberHighEnd26;
+        i11 = numberHighEnd31;
+        i13 = 0;
+        numberHighEnd2 = 0;
+        FissionLogUtils.d("wl", "固件芯片类型：" + numberHighEnd4);
+        SPUtils.getInstance().put(SpKey.CHIP_CHANNEL_TYPE, numberHighEnd4);
+        parseFirmwareProtocols(bArr, numberHighEnd3, strByteToString9);
+        HardWareInfo hardWareInfo2 = new HardWareInfo();
+        hardWareInfo2.setBodyVersion(numberHighEnd3);
+        hardWareInfo2.setChannelType(numberHighEnd4);
+        hardWareInfo2.setHardWareTag(strByteToString);
+        hardWareInfo2.setDeviceMac(strByteToString2);
+        hardWareInfo2.setHardwareVersion(strByteToString3);
+        hardWareInfo2.setFirmwareVersion(strByteToString4);
+        hardWareInfo2.setAgreementVersion(strByteToString5);
+        hardWareInfo2.setDeviceName(strByteToString6);
+        hardWareInfo2.setDeviceId(iByteToInt);
+        hardWareInfo2.setSn(strByteToString7);
+        hardWareInfo2.setUpdateTime(strByteToString8);
+        hardWareInfo2.setAdapterNum(strByteToString9);
+        hardWareInfo2.setDeviceWidth(numberHighEnd5);
+        hardWareInfo2.setDeviceHigh(numberHighEnd6);
+        hardWareInfo2.setThumbnailWidth(numberHighEnd7);
+        hardWareInfo2.setThumbnailHigh(numberHighEnd8);
+        hardWareInfo2.setDialShape(numberHighEnd9);
+        hardWareInfo2.setUiVersion(strByteToString10);
+        hardWareInfo2.setPushSportNum(i2);
+        hardWareInfo2.setHfOffsetAddress(i3);
+        hardWareInfo2.setHfLength(i4);
+        hardWareInfo2.setSpOffsetAddress(i5);
+        hardWareInfo2.setSpLength(i6);
+        hardWareInfo2.setMaxContact(i7);
+        hardWareInfo2.setMaxSosContact(i8);
+        hardWareInfo2.setMaxRingtoneMsg(i9);
+        hardWareInfo2.setMaxRingtoneCall(i10);
+        hardWareInfo2.setMaxRingtoneClock(i11);
+        hardWareInfo2.setNandFlashID(i12);
+        hardWareInfo2.setNorFlashID(numberHighEnd);
+        hardWareInfo2.setDialRoundedCorners(i13);
+        hardWareInfo2.setPreviewRoundedCorners(numberHighEnd2);
+        return hardWareInfo2;
+    }
+
+    private Map<Integer, Object> parseHsFileList(byte[] bArr) {
+        int i2;
+        String str;
+        HashMap map = new HashMap();
+        String str2 = new String(bArr);
+        int i3 = 4;
+        int i4 = 0;
+        int i5 = 1;
+        if (str2.startsWith(DIAL_HEAD)) {
+            ArrayList arrayList = new ArrayList();
+            if (str2.contains("Dial")) {
+                String[] strArrSplit = str2.replace("H_WF_FL:", "").replace("E_WF_FL\u0000", "").split("(?=Dial)");
+                int length = strArrSplit.length;
+                int i6 = 0;
+                while (i6 < length) {
+                    String strTrim = strArrSplit[i6].replace(".bin\n", "").trim();
+                    String[] strArrSplit2 = strTrim.split(StrPool.UNDERLINE);
+                    if (strArrSplit2.length == i3) {
+                        HsDialInfo hsDialInfo = new HsDialInfo();
+                        if ("online".equals(strArrSplit2[1])) {
+                            hsDialInfo.setType(0);
+                        } else if ("photo".equals(strArrSplit2[1])) {
+                            hsDialInfo.setType(1);
+                        }
+                        hsDialInfo.setSize(Integer.parseInt(strArrSplit2[2].substring(1)));
+                        hsDialInfo.setTimestampId(Integer.parseInt(strArrSplit2[3]));
+                        arrayList.add(hsDialInfo);
+                    } else {
+                        FissionLogUtils.d("wl", "表盘文件信息格式错误：" + strTrim);
+                    }
+                    i6++;
+                    i3 = i3;
+                }
+                FissionLogUtils.d("wl", "获取表盘文件列表：" + arrayList);
+            }
+            map.put(1, arrayList);
+            return map;
+        }
+        int i7 = 5;
+        if (str2.startsWith(JS_HEAD)) {
+            ArrayList arrayList2 = new ArrayList();
+            String strReplace = str2.replace("H_JS_FL:", "").replace("E_JS_FL\u0000", "");
+            if (strReplace.contains("JS")) {
+                String[] strArrSplit3 = strReplace.split("(?=JS)");
+                int length2 = strArrSplit3.length;
+                while (i4 < length2) {
+                    String strTrim2 = strArrSplit3[i4].replace(".bin\n", "").trim();
+                    String[] strArrSplit4 = strTrim2.split(StrPool.UNDERLINE);
+                    if (strArrSplit4.length == i7) {
+                        HsJsFileInfo hsJsFileInfo = new HsJsFileInfo();
+                        String str3 = strArrSplit4[1];
+                        String str4 = strArrSplit4[2];
+                        int i8 = Integer.parseInt(strArrSplit4[3].substring(1));
+                        hsJsFileInfo.setPageName(str3);
+                        hsJsFileInfo.setVersion(str4);
+                        hsJsFileInfo.setSize(i8);
+                        hsJsFileInfo.setTimestampId(Integer.parseInt(strArrSplit4[4]));
+                        arrayList2.add(hsJsFileInfo);
+                    } else {
+                        FissionLogUtils.d("wl", "jsAPP文件信息格式错误：" + strTrim2);
+                    }
+                    i4++;
+                    i7 = 5;
+                }
+                FissionLogUtils.d("wl", "获取JS文件列表：" + arrayList2);
+            }
+            map.put(2, arrayList2);
+            return map;
+        }
+        if (str2.startsWith(MUSIC_HEAD)) {
+            ArrayList arrayList3 = new ArrayList();
+            String strReplace2 = str2.replace("H_MP3_FL:", "").replace("E_MP3_FL\u0000", "");
+            if (strReplace2.contains("Music_")) {
+                FissionLogUtils.d("wl", "音乐文件列表");
+                str = "(?=Music_)";
+                i2 = 3;
+            } else if (strReplace2.contains("MessSound_L")) {
+                FissionLogUtils.d("wl", "消息铃声文件列表");
+                str = "(?=MessSound_)";
+                i2 = 6;
+            } else if (strReplace2.contains("CallSound_L")) {
+                FissionLogUtils.d("wl", "来电铃声文件列表");
+                str = "(?=CallSound_)";
+                i2 = 7;
+            } else if (strReplace2.contains("ClockSound_L")) {
+                FissionLogUtils.d("wl", "闹钟铃声文件列表");
+                str = "(?=ClockSound_)";
+                i2 = 8;
+            } else {
+                i2 = this.multimediaFileType;
+                FissionLogUtils.d("wl", "媒体文件列表为空：" + this.multimediaFileType);
+                str = "";
+            }
+            String[] strArrSplit5 = strReplace2.split(str);
+            int length3 = strArrSplit5.length;
+            while (i4 < length3) {
+                String strTrim3 = strArrSplit5[i4].replace("\n", "").trim();
+                String[] strArrSplit6 = strTrim3.split(StrPool.UNDERLINE);
+                if (strArrSplit6.length == 5) {
+                    HsMultimediaFileInfo hsMultimediaFileInfo = new HsMultimediaFileInfo();
+                    String str5 = strArrSplit6[4];
+                    String str6 = strArrSplit6[3];
+                    int i9 = Integer.parseInt(strArrSplit6[i5].substring(i5));
+                    hsMultimediaFileInfo.setFileName(str5);
+                    hsMultimediaFileInfo.setResId(str6);
+                    hsMultimediaFileInfo.setFileSize(i9);
+                    hsMultimediaFileInfo.setTimestampId(Long.parseLong(strArrSplit6[2]));
+                    hsMultimediaFileInfo.setRingtoneName(strTrim3);
+                    arrayList3.add(hsMultimediaFileInfo);
+                } else {
+                    FissionLogUtils.d("wl", "音乐文件信息格式错误：" + strTrim3);
+                }
+                i4++;
+                i5 = i5;
+                strArrSplit5 = strArrSplit5;
+            }
+            FissionLogUtils.d("wl", "获取音乐文件列表：" + arrayList3);
+            map.put(Integer.valueOf(i2), arrayList3);
+            return map;
+        }
+        int i10 = 1;
+        if (str2.startsWith(VIDEO_HEAD)) {
+            ArrayList arrayList4 = new ArrayList();
+            String strReplace3 = str2.replace("H_MP4_FL:", "").replace("E_MP4_FL\u0000", "");
+            if (strReplace3.contains("Video")) {
+                String[] strArrSplit7 = strReplace3.split("(?=Video_)");
+                int length4 = strArrSplit7.length;
+                while (i4 < length4) {
+                    String strTrim4 = strArrSplit7[i4].replace(".bin\n", "").trim();
+                    String[] strArrSplit8 = strTrim4.split(StrPool.UNDERLINE);
+                    if (strArrSplit8.length == 5) {
+                        HsMultimediaFileInfo hsMultimediaFileInfo2 = new HsMultimediaFileInfo();
+                        String str7 = strArrSplit8[4];
+                        String str8 = strArrSplit8[3];
+                        int i11 = Integer.parseInt(strArrSplit8[i10].substring(i10));
+                        hsMultimediaFileInfo2.setFileName(str7);
+                        hsMultimediaFileInfo2.setResId(str8);
+                        hsMultimediaFileInfo2.setFileSize(i11);
+                        hsMultimediaFileInfo2.setTimestampId(Long.parseLong(strArrSplit8[2]));
+                        arrayList4.add(hsMultimediaFileInfo2);
+                    } else {
+                        FissionLogUtils.d("wl", "视频文件信息格式错误：" + strTrim4);
+                    }
+                    i4++;
+                    i10 = 1;
+                }
+                FissionLogUtils.d("wl", "获取视频文件列表：" + arrayList4);
+            }
+            map.put(4, arrayList4);
+            return map;
+        }
+        if (str2.startsWith(EBOOK_HEAD)) {
+            ArrayList arrayList5 = new ArrayList();
+            String strReplace4 = str2.replace("H_TXT_FL:", "").replace("E_TXT_FL\u0000", "");
+            if (strReplace4.contains("EBooks")) {
+                String[] strArrSplit9 = strReplace4.split("(?=EBooks_)");
+                int length5 = strArrSplit9.length;
+                while (i4 < length5) {
+                    String strTrim5 = strArrSplit9[i4].replace(".bin\n", "").trim();
+                    String[] strArrSplit10 = strTrim5.split(StrPool.UNDERLINE);
+                    if (strArrSplit10.length == 5) {
+                        HsMultimediaFileInfo hsMultimediaFileInfo3 = new HsMultimediaFileInfo();
+                        String str9 = strArrSplit10[4];
+                        String str10 = strArrSplit10[3];
+                        int i12 = Integer.parseInt(strArrSplit10[1].substring(1));
+                        hsMultimediaFileInfo3.setFileName(str9);
+                        hsMultimediaFileInfo3.setResId(str10);
+                        hsMultimediaFileInfo3.setFileSize(i12);
+                        hsMultimediaFileInfo3.setTimestampId(Long.parseLong(strArrSplit10[2]));
+                        arrayList5.add(hsMultimediaFileInfo3);
+                    } else {
+                        FissionLogUtils.d("wl", "电子书文件信息格式错误：" + strTrim5);
+                    }
+                    i4++;
+                }
+                FissionLogUtils.d("wl", "获取电子书文件列表：" + arrayList5);
+            }
+            map.put(5, arrayList5);
+            return map;
+        }
+        if (str2.startsWith(MEETING_HEAD)) {
+            ArrayList arrayList6 = new ArrayList();
+            String strReplace5 = str2.replace("H_MEETING_FL:", "").replace("E_MEETING_FL\u0000", "");
+            if (strReplace5.contains("Meeting")) {
+                String[] strArrSplit11 = strReplace5.split("(?=Meeting_)");
+                int length6 = strArrSplit11.length;
+                while (i4 < length6) {
+                    String str11 = strArrSplit11[i4];
+                    MeetingFileInfo meetingFileInfo = new MeetingFileInfo();
+                    meetingFileInfo.setSuffix(str11.substring(str11.lastIndexOf(".")).replace("\n", "").trim());
+                    String strTrim6 = str11.replace(".mp3\n", "").trim();
+                    String[] strArrSplit12 = strTrim6.split(StrPool.UNDERLINE);
+                    if (strArrSplit12.length == 5) {
+                        String str12 = strArrSplit12[1];
+                        long j2 = Long.parseLong(strArrSplit12[2]);
+                        int i13 = Integer.parseInt(strArrSplit12[3]);
+                        int i14 = Integer.parseInt(strArrSplit12[4].substring(1));
+                        meetingFileInfo.setName(str12);
+                        meetingFileInfo.setStartTime(j2);
+                        meetingFileInfo.setTimes(i13);
+                        meetingFileInfo.setFullName(strTrim6);
+                        meetingFileInfo.setSize(i14);
+                        arrayList6.add(meetingFileInfo);
+                    } else {
+                        FissionLogUtils.d("wl", "会议纪要文件信息格式错误：" + strTrim6);
+                    }
+                    i4++;
+                    strArrSplit11 = strArrSplit11;
+                }
+                FissionLogUtils.d("wl", "获取会议纪要文件列表：" + arrayList6);
+            }
+            map.put(9, arrayList6);
+        }
+        return map;
+    }
+
+    private MeasureInfo parseMeasureInfo(byte[] bArr) {
+        MeasureInfo measureInfo = new MeasureInfo();
+        measureInfo.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, 0, 4));
+        measureInfo.setStep(NumberUtil.parseNumberHighEnd(bArr, 4, 8));
+        measureInfo.setCalorie(NumberUtil.parseNumberHighEnd(bArr, 8, 12));
+        measureInfo.setDistance(NumberUtil.parseNumberHighEnd(bArr, 12, 16));
+        measureInfo.setSumDistance(NumberUtil.parseNumberHighEnd(bArr, 16, 20));
+        measureInfo.setSumHR(NumberUtil.parseNumberHighEnd(bArr, 20, 24));
+        measureInfo.setHrNumber(NumberUtil.parseNumberHighEnd(bArr, 24, 26));
+        measureInfo.setHr(NumberUtil.parseNumberHighEnd(bArr, 26, 27));
+        measureInfo.setHrLevel(NumberUtil.parseNumberHighEnd(bArr, 27, 28));
+        measureInfo.setMaxHR(NumberUtil.parseNumberHighEnd(bArr, 28, 29));
+        measureInfo.setMinHR(NumberUtil.parseNumberHighEnd(bArr, 29, 30));
+        measureInfo.setSumBloodOxygen(NumberUtil.parseNumberHighEnd(bArr, 56, 60));
+        measureInfo.setBloodOxygenNumber(NumberUtil.parseNumberHighEnd(bArr, 60, 61));
+        measureInfo.setAvgBloodOxygen(NumberUtil.parseNumberHighEnd(bArr, 61, 62));
+        measureInfo.setBloodOxygen(NumberUtil.parseNumberHighEnd(bArr, 62, 63));
+        measureInfo.setBloodOxygenLevel(NumberUtil.parseNumberHighEnd(bArr, 63, 64));
+        measureInfo.setMaxBloodOxygen(NumberUtil.parseNumberHighEnd(bArr, 64, 65));
+        measureInfo.setMinBloodOxygen(NumberUtil.parseNumberHighEnd(bArr, 65, 66));
+        measureInfo.setReliability(NumberUtil.parseNumberHighEnd(bArr, 66, 67));
+        measureInfo.setMentalStress(NumberUtil.parseNumberHighEnd(bArr, 88, 89));
+        measureInfo.setMentalStressLevel(NumberUtil.parseNumberHighEnd(bArr, 89, 90));
+        measureInfo.setBatteryLevel(bArr[92] & 255);
+        measureInfo.setSBP(bArr[93] & 255);
+        measureInfo.setDBP(bArr[94] & 255);
+        measureInfo.setSumSBP(NumberUtil.parseNumberHighEnd(bArr, 96, 100));
+        measureInfo.setSumDBP(NumberUtil.parseNumberHighEnd(bArr, 100, 104));
+        measureInfo.setBpNumber(NumberUtil.parseNumberHighEnd(bArr, 104, 106));
+        measureInfo.setAvgSBP(NumberUtil.parseNumberHighEnd(bArr, 106, 107));
+        measureInfo.setAvgDBP(NumberUtil.parseNumberHighEnd(bArr, 107, 108));
+        measureInfo.setSumExerciseTime(NumberUtil.parseNumberHighEnd(bArr, 128, 130));
+        measureInfo.setSumViolentExerciseTime(NumberUtil.parseNumberHighEnd(bArr, 130, 132));
+        measureInfo.setStartSleepTime(NumberUtil.parseNumberHighEnd(bArr, 132, 136));
+        measureInfo.setEndSleepTime(NumberUtil.parseNumberHighEnd(bArr, 136, 140));
+        measureInfo.setSleepTime((NumberUtil.parseNumberHighEnd(bArr, 140, 141) * 60) + NumberUtil.parseNumberHighEnd(bArr, 141, 142));
+        measureInfo.setSumSleepLatency(NumberUtil.parseNumberHighEnd(bArr, 144, 146));
+        measureInfo.setSumSleepAwakeTime(NumberUtil.parseNumberHighEnd(bArr, 146, 148));
+        measureInfo.setSumSleepDeepTime(NumberUtil.parseNumberHighEnd(bArr, 150, 152));
+        measureInfo.setSumSleepLightTime(NumberUtil.parseNumberHighEnd(bArr, 152, 154));
+        measureInfo.setSumSittingTime(NumberUtil.parseNumberHighEnd(bArr, 160, 162));
+        measureInfo.setSittingAvgStep(NumberUtil.parseNumberHighEnd(bArr, 162, 164));
+        measureInfo.setDoneTargetStep(NumberUtil.parseNumberHighEnd(bArr, 164, ICallbackStatus.ECG_DATA_SYNC_FAIL));
+        measureInfo.setMeditationTime(NumberUtil.parseNumberHighEnd(bArr, ICallbackStatus.ECG_DATA_SYNC_FAIL, ICallbackStatus.ECG_TEST_RESULTS));
+        measureInfo.setDayExerciseTime(NumberUtil.parseNumberHighEnd(bArr, ICallbackStatus.PHONE_STOP_RING, ICallbackStatus.SEND_MUSIC_SONG_INFORMATION_OK));
+        measureInfo.setDayActivityNumber(NumberUtil.parseNumberHighEnd(bArr, ICallbackStatus.SEND_MUSIC_SONG_INFORMATION_OK, 188));
+        measureInfo.setPace(NumberUtil.parseNumberHighEnd(bArr, 188, ICallbackStatus.MUTE_CALL_MODE_SET_OK));
+        measureInfo.setGpsPace(NumberUtil.parseNumberHighEnd(bArr, ICallbackStatus.MUTE_CALL_MODE_SET_OK, 192));
+        measureInfo.setGpsSpeed(NumberUtil.bytes2Double(bArr, 192, 200));
+        return measureInfo;
+    }
+
+    private void parseMessageRecord() {
+        OnSmallDataCallback onSmallDataCallback = (OnSmallDataCallback) BigDataTaskUtil.getBaseCallback(OnSmallDataCallback.class);
+        if (onSmallDataCallback != null) {
+            onSmallDataCallback.OnEmptyResult();
+        }
+    }
+
+    private UserInfo parsePersonalInfo(byte[] bArr) {
+        UserInfo userInfo = new UserInfo();
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 0, 4);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 4, 8);
+        String strByteToString = StringUtil.byteToString(bArr, 8, 40);
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 40, 42);
+        int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 42, 44);
+        int i2 = bArr[44] & 255;
+        int i3 = bArr[45] & 255;
+        int i4 = bArr[46] & 255;
+        int i5 = bArr[47] & 255;
+        userInfo.setUserId(numberHighEnd2);
+        userInfo.setBodyVersion(numberHighEnd);
+        userInfo.setTimeZone(i2);
+        userInfo.setNickname(strByteToString);
+        userInfo.setAge(i4);
+        userInfo.setHeight(numberHighEnd3);
+        userInfo.setWeight(numberHighEnd4);
+        userInfo.setSex(i3);
+        userInfo.setStride(i5);
+        return userInfo;
+    }
+
+    private SedentaryBean parseSedentaryPara(byte[] bArr) {
+        int i2 = bArr[0] & 255;
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 4, 6);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 6, 8);
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 8, 10);
+        int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 10, 12);
+        SedentaryBean sedentaryBean = new SedentaryBean();
+        sedentaryBean.setEnable(i2 == 1);
+        sedentaryBean.setStartTime(numberHighEnd);
+        sedentaryBean.setEndTime(numberHighEnd2);
+        sedentaryBean.setDurTime(numberHighEnd3);
+        sedentaryBean.setTargetStep(numberHighEnd4);
+        return sedentaryBean;
+    }
+
+    private SnAndCmeiInfo parseSnAndCmeiInfo(byte[] bArr) {
+        SnAndCmeiInfo snAndCmeiInfo = new SnAndCmeiInfo();
+        String strByteToString = StringUtil.byteToString(bArr, 0, 14);
+        String strByteToString2 = StringUtil.byteToString(bArr, 14, 30);
+        String strByteToString3 = StringUtil.byteToString(bArr, 30, 50);
+        snAndCmeiInfo.setMac(strByteToString);
+        snAndCmeiInfo.setSnCode(strByteToString3);
+        snAndCmeiInfo.setCmeiCode(strByteToString2);
+        return snAndCmeiInfo;
+    }
+
+    private SportListInfo parseSportListInfo(byte[] bArr) {
+        SportListInfo sportListInfo = new SportListInfo();
+        int i2 = bArr[0] & 255;
+        int i3 = bArr[1] & 255;
+        int i4 = bArr[2] & 255;
+        ArrayList arrayList = new ArrayList();
+        for (int i5 = 8; i5 < 35; i5++) {
+            int i6 = bArr[i5] & 255;
+            if (i6 != 0) {
+                arrayList.add(String.valueOf(i6));
+            }
+        }
+        sportListInfo.setSportCount(i2);
+        sportListInfo.setLocalSportNum(i3);
+        sportListInfo.setPushSportNum(i4);
+        sportListInfo.setSportList(arrayList);
+        return sportListInfo;
+    }
+
+    private SystemFunctionSwitch parseSystemFunctionSwitch(byte[] bArr) {
+        SystemFunctionSwitch systemFunctionSwitch = new SystemFunctionSwitch();
+        NumberUtil.byteToInt(bArr, 0, 4);
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 4, 8);
+        String str = String.format("%14s", Integer.toBinaryString(numberHighEnd));
+        LogUtils.d("functionSwitch: " + numberHighEnd + "  format: " + str);
+        if (str.length() > 0) {
+            systemFunctionSwitch.setHrSwitch(str.charAt(str.length() - 1) == '1');
+            systemFunctionSwitch.setBoSwitch(str.charAt(str.length() + (-2)) == '1');
+            systemFunctionSwitch.setBpSwitch(str.charAt(str.length() + (-3)) == '1');
+            systemFunctionSwitch.setMsSwitch(str.charAt(str.length() - 4) == '1');
+            systemFunctionSwitch.setCaSwitch(str.charAt(str.length() + (-5)) == '1');
+            systemFunctionSwitch.setMaSwitch(str.charAt(str.length() + (-6)) == '1');
+            systemFunctionSwitch.setDndSwitch(str.charAt(str.length() + (-7)) == '1');
+            systemFunctionSwitch.setTestSwitch(str.charAt(str.length() - 8) == '1');
+            systemFunctionSwitch.setWtsSwitch(str.charAt(str.length() + (-9)) == '1');
+            systemFunctionSwitch.setBloodSugarSwitch(str.charAt(str.length() + (-10)) == '1');
+            systemFunctionSwitch.setBloodComponentSwitch(str.charAt(str.length() + (-11)) == '1');
+            systemFunctionSwitch.setBloodPressurePrivateSwitch(str.charAt(str.length() + (-12)) == '1');
+            systemFunctionSwitch.setBloodSugarPrivateSwitch(str.charAt(str.length() + (-13)) == '1');
+            systemFunctionSwitch.setBloodComponentPrivateSwitch(str.charAt(str.length() + (-14)) == '1');
+        }
+        return systemFunctionSwitch;
+    }
+
+    private void resetAllToDefault() {
+        SPUtils.getInstance().put(FissionEnum.SUPPORT_ZONE, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_COMPRESSED_DIALS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_QUICK_REPLY, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_GPS_SPORTS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_14_DAYS_WEATHER, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SPORTS_PUSH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_NEW_WEATHER, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_CALL_CONTACT, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SPORT_HEART_RATE_WARN, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SPORT_TARGET, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_DND_MODE, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_ONLINE_DIAL_03F4, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_WRIST_LIFT_TIME, false);
+        SPUtils.getInstance().put(SpKey.IS_IC_TYPE_8763E, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_APP_PUSH_CLOCK, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_CLOCK_REMARK, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_10_CLOCKS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_OTA_FSS_RESULT, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_PUSH_MUSIC_PLAYER, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_CALL_AUDIO_SWITCH_SETTINGS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_AUTO_DETECT_SWITCH_SETTINGS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_BLOOD_PRESSURE, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_MENTAL_STRESS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_EXERCISE_MORE_PUSH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SET_HR_DETECTION_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SET_BO_DETECTION_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SET_BP_DETECTION_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SET_MS_DETECTION_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_DEVICE_SYSTEM_SETTING, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_NAP, true);
+        SPUtils.getInstance().put(SpKey.SUPPORT_ANTI_ALIASING, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_OTA_CHECK_ADP, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_GET_HARDFAULT, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_DAIL_CRC_CHECKSUM, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_RESTING_HEART_RATE, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_DEVICE_GPS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_PATCH_VERSION, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_NOTES_REMINDERS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SOS_CONTACT, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_WEATHER_CITY_INFO, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_JS_APP, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_CONTACT_CONFIG, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_MULTIMEDIA, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_VIDEO_DIAL, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_PUSH_MSG_LENGTH_CONFIG, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_MSC_ABSOLUTE_VALUE, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_RINGTONE_SETTING, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_DEVICE_OFFLINE_LOG, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_AGPS_MERGE_FILES, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_VOLUME_COMPENSATION, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_JSI_UUID, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_OFFLINE_VOICE, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_AUDIO_OPUS, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_MEETING_FILE, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_WATCH_PHOTO_ALBUM, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_MULTIMEDIA_EBOOK, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_MULTIMEDIA_MUSIC, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_MULTIMEDIA_VIDEO, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_MOTION_SENSING_GAMES, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_AFLASH_PAY, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_INDEPENDENT_AI_DIAL, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_NFC, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_AIR_PRESSURE, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_WX, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_BLOOD, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_BLOOD_SUGAR, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SET_BLOOD_DETECTION_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_SET_BS_DETECTION_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_PRIVATE_BLOOD_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_PRIVATE_BLOOD_SUGAR_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_PRIVATE_BLOOD_PRESSURE_SWITCH, false);
+        SPUtils.getInstance().put(SpKey.SUPPORT_WHATSAPP, false);
+    }
+
+    private String saveBuriedData(byte[] bArr) {
+        String string = TextUtils.isEmpty(SPUtils.getInstance().getString(SpKey.BURIED_FILE_PATH)) ? Environment.getExternalStorageDirectory() + "/fission-buried-data.txt" : SPUtils.getInstance().getString(SpKey.BURIED_FILE_PATH);
+        if (FileUtils.createOrExistsFile(string)) {
+            FileIOUtils.writeFileFromBytesByStream(string, bArr);
+        }
+        return string;
+    }
+
+    private String saveFlashData(byte[] bArr) {
+        String str = Environment.getExternalStorageDirectory() + "/fission-flash-data.txt";
+        if (FileUtils.isFileExists(str)) {
+            byte[] file2BytesByStream = FileIOUtils.readFile2BytesByStream(str);
+            byte[] bArr2 = new byte[file2BytesByStream.length + bArr.length];
+            System.arraycopy(file2BytesByStream, 0, bArr2, 0, file2BytesByStream.length);
+            System.arraycopy(bArr, 0, bArr2, file2BytesByStream.length, bArr.length);
+            bArr = bArr2;
+        }
+        if (FileUtils.createOrExistsFile(str)) {
+            FileIOUtils.writeFileFromBytesByStream(str, bArr);
+        }
+        return str;
+    }
+
+    private static void startTimer() {
+        Timer timer2 = new Timer();
+        timer = timer2;
+        timer2.schedule(new a(), 5000L);
+    }
+
+    /* JADX WARN: Code duplicated, block: B:242:0x04f2  */
+    /* JADX WARN: Code restructure failed: missing block: B:72:0x0255, code lost:
+    
+        if (r4.equals(com.szfission.wear.sdk.parse.BigDataResultCmdID.RESULT_CMD_GET_HAND_MEASURE_INFO_NEW) != true) goto L242;
+     */
+    /* JADX WARN: Code restructure failed: missing block: B:75:0x0261, code lost:
+    
+        if (r4.equals(com.szfission.wear.sdk.parse.BigDataResultCmdID.RESULT_CMD_GET_HAND_MEASURE_INFO) != true) goto L242;
+     */
+    /* JADX WARN: Code restructure failed: missing block: B:78:0x026d, code lost:
+    
+        if (r4.equals(com.szfission.wear.sdk.parse.BigDataResultCmdID.RESULT_CMD_GET_CUR_SLEEP_RECORD) != true) goto L242;
+     */
+    /* JADX WARN: Failed to clean up code after switch over string restore
+    jadx.core.utils.exceptions.JadxRuntimeException: Can't remove SSA var: r5v41 int, still in use, count: 11, list:
+  (r5v41 int) from 0x01af: IF  (r5v41 int) != (1718068 int)  -> B:27:0x01b1 A[HIDDEN]
+  (r5v41 int) from 0x01b4: IF  (r5v41 int) != (1718069 int)  -> B:29:0x01b6 A[HIDDEN]
+  (r5v41 int) from 0x01b9: SWITCH (r5v41 int)
+ case 1716952: goto B:68:0x0245
+ case 1716953: goto B:65:0x0239
+ case 1716954: goto B:62:0x022d
+ case 1716955: goto B:59:0x0221
+ case 1716956: goto B:56:0x0215
+ case 1716957: goto B:53:0x0209
+ default: goto B:31:0x01bc A[Catch: Exception -> 0x0e33, RegionRef:SW:30]
+  (r5v41 int) from 0x01bf: SWITCH (r5v41 int)
+ case 1717169: goto B:233:0x04d1
+ case 1717170: goto B:230:0x04c6
+ case 1717171: goto B:227:0x04bb
+ case 1717172: goto B:224:0x04b0
+ case 1717173: goto B:221:0x04a5
+ case 1717174: goto B:218:0x049a
+ case 1717175: goto B:215:0x048f
+ case 1717176: goto B:212:0x0483
+ case 1717177: goto B:209:0x0477
+ case 1717178: goto B:206:0x046b
+ default: goto B:33:0x01c2 A[Catch: Exception -> 0x0e33, RegionRef:SW:32]
+  (r5v41 int) from 0x01c2: SWITCH (r5v41 int)
+ case 1717186: goto B:203:0x045f
+ case 1718037: goto B:200:0x0453
+ case 1718039: goto B:197:0x0447
+ case 1718041: goto B:194:0x043b
+ case 1718409: goto B:191:0x042f
+ case 1718533: goto B:188:0x0423
+ case 1718566: goto B:185:0x0417
+ default: goto B:34:0x01c5 A[Catch: Exception -> 0x0e33, RegionRef:SW:33]
+  (r5v41 int) from 0x01c5: SWITCH (r5v41 int)
+ case 1720782: goto B:182:0x040b
+ case 1720783: goto B:179:0x03ff
+ case 1720784: goto B:176:0x03f3
+ case 1720785: goto B:173:0x03e7
+ case 1720786: goto B:170:0x03db
+ default: goto B:35:0x01c8 A[Catch: Exception -> 0x0e33, RegionRef:SW:34]
+  (r5v41 int) from 0x01c8: SWITCH (r5v41 int)
+ case 1717882: goto B:107:0x02df
+ case 1717883: goto B:104:0x02d3
+ case 1717884: goto B:101:0x02c7
+ case 1717885: goto B:98:0x02bb
+ case 1717886: goto B:95:0x02af
+ case 1717887: goto B:92:0x02a3
+ case 1717888: goto B:89:0x0297
+ case 1717889: goto B:86:0x028b
+ case 1717890: goto B:83:0x027f
+ case 1717891: goto B:80:0x0273
+ default: goto B:36:0x01cb A[Catch: Exception -> 0x0e33, RegionRef:SW:35]
+  (r5v41 int) from 0x01cb: SWITCH (r5v41 int)
+ case 1717899: goto B:122:0x031b
+ case 1717900: goto B:119:0x030f
+ case 1717901: goto B:116:0x0303
+ case 1717902: goto B:113:0x02f7
+ case 1717903: goto B:110:0x02eb
+ default: goto B:37:0x01ce A[Catch: Exception -> 0x0e33, RegionRef:SW:36]
+  (r5v41 int) from 0x01ce: SWITCH (r5v41 int)
+ case 1717914: goto B:131:0x033f
+ case 1717915: goto B:128:0x0333
+ case 1717916: goto B:125:0x0327
+ default: goto B:38:0x01d1 A[Catch: Exception -> 0x0e33, RegionRef:SW:37]
+  (r5v41 int) from 0x01d1: SWITCH (r5v41 int)
+ case 1718131: goto B:140:0x0363
+ case 1718132: goto B:137:0x0357
+ case 1718133: goto B:134:0x034b
+ default: goto B:39:0x01d4 A[Catch: Exception -> 0x0e33, RegionRef:SW:38]
+  (r5v41 int) from 0x01d4: SWITCH (r5v41 int)
+ case 1720766: goto B:167:0x03cf
+ case 1720767: goto B:164:0x03c3
+ case 1720768: goto B:161:0x03b7
+ case 1720769: goto B:158:0x03ab
+ case 1720770: goto B:155:0x039f
+ case 1720771: goto B:152:0x0393
+ case 1720772: goto B:149:0x0387
+ case 1720773: goto B:146:0x037b
+ case 1720774: goto B:143:0x036f
+ default: goto B:40:0x01d7 A[Catch: Exception -> 0x0e33, RegionRef:SW:39]
+    	at jadx.core.utils.InsnRemover.removeSsaVar(InsnRemover.java:164)
+    	at jadx.core.utils.InsnRemover.unbindResult(InsnRemover.java:129)
+    	at jadx.core.utils.InsnRemover.lambda$unbindInsns$1(InsnRemover.java:101)
+    	at java.base/java.util.ArrayList.forEach(Unknown Source)
+    	at jadx.core.utils.InsnRemover.unbindInsns(InsnRemover.java:100)
+    	at jadx.core.utils.InsnRemover.perform(InsnRemover.java:75)
+    	at jadx.core.utils.InsnRemover.removeAllMarked(InsnRemover.java:276)
+    	at jadx.core.dex.visitors.regions.SwitchOverStringVisitor.replaceWithMergedSwitch(SwitchOverStringVisitor.java:354)
+    	at jadx.core.dex.visitors.regions.SwitchOverStringVisitor.restoreSwitchOverString(SwitchOverStringVisitor.java:111)
+    	at jadx.core.dex.visitors.regions.SwitchOverStringVisitor.visitRegion(SwitchOverStringVisitor.java:72)
+    	at jadx.core.dex.visitors.regions.DepthRegionTraversal.traverseIterativeStepInternal(DepthRegionTraversal.java:140)
+    	at jadx.core.dex.visitors.regions.DepthRegionTraversal.traverseIterative(DepthRegionTraversal.java:47)
+    	at jadx.core.dex.visitors.regions.SwitchOverStringVisitor.visit(SwitchOverStringVisitor.java:66)
+     */
+    /* JADX WARN: Failed to clean up code after switch over string restore
+    jadx.core.utils.exceptions.JadxRuntimeException: Can't remove SSA var: r5v41 int, still in use, count: 12, list:
+  (r5v41 int) from 0x01af: IF  (r5v41 int) != (1718068 int)  -> B:27:0x01b1 A[HIDDEN]
+  (r5v41 int) from 0x01b4: IF  (r5v41 int) != (1718069 int)  -> B:29:0x01b6 A[HIDDEN]
+  (r5v41 int) from 0x01b9: SWITCH (r5v41 int)
+ case 1716952: goto B:68:0x0245
+ case 1716953: goto B:65:0x0239
+ case 1716954: goto B:62:0x022d
+ case 1716955: goto B:59:0x0221
+ case 1716956: goto B:56:0x0215
+ case 1716957: goto B:53:0x0209
+ default: goto B:31:0x01bc A[Catch: Exception -> 0x0e33, RegionRef:SW:30]
+  (r5v41 int) from 0x01bc: SWITCH (r5v41 int)
+ case 1716959: goto B:77:0x0267
+ case 1716960: goto B:74:0x025b
+ case 1716961: goto B:71:0x024f
+ default: goto B:32:0x01bf A[Catch: Exception -> 0x0e33, RegionRef:SW:31]
+  (r5v41 int) from 0x01bf: SWITCH (r5v41 int)
+ case 1717169: goto B:233:0x04d1
+ case 1717170: goto B:230:0x04c6
+ case 1717171: goto B:227:0x04bb
+ case 1717172: goto B:224:0x04b0
+ case 1717173: goto B:221:0x04a5
+ case 1717174: goto B:218:0x049a
+ case 1717175: goto B:215:0x048f
+ case 1717176: goto B:212:0x0483
+ case 1717177: goto B:209:0x0477
+ case 1717178: goto B:206:0x046b
+ default: goto B:33:0x01c2 A[Catch: Exception -> 0x0e33, RegionRef:SW:32]
+  (r5v41 int) from 0x01c2: SWITCH (r5v41 int)
+ case 1717186: goto B:203:0x045f
+ case 1718037: goto B:200:0x0453
+ case 1718039: goto B:197:0x0447
+ case 1718041: goto B:194:0x043b
+ case 1718409: goto B:191:0x042f
+ case 1718533: goto B:188:0x0423
+ case 1718566: goto B:185:0x0417
+ default: goto B:34:0x01c5 A[Catch: Exception -> 0x0e33, RegionRef:SW:33]
+  (r5v41 int) from 0x01c5: SWITCH (r5v41 int)
+ case 1720782: goto B:182:0x040b
+ case 1720783: goto B:179:0x03ff
+ case 1720784: goto B:176:0x03f3
+ case 1720785: goto B:173:0x03e7
+ case 1720786: goto B:170:0x03db
+ default: goto B:35:0x01c8 A[Catch: Exception -> 0x0e33, RegionRef:SW:34]
+  (r5v41 int) from 0x01c8: SWITCH (r5v41 int)
+ case 1717882: goto B:107:0x02df
+ case 1717883: goto B:104:0x02d3
+ case 1717884: goto B:101:0x02c7
+ case 1717885: goto B:98:0x02bb
+ case 1717886: goto B:95:0x02af
+ case 1717887: goto B:92:0x02a3
+ case 1717888: goto B:89:0x0297
+ case 1717889: goto B:86:0x028b
+ case 1717890: goto B:83:0x027f
+ case 1717891: goto B:80:0x0273
+ default: goto B:36:0x01cb A[Catch: Exception -> 0x0e33, RegionRef:SW:35]
+  (r5v41 int) from 0x01cb: SWITCH (r5v41 int)
+ case 1717899: goto B:122:0x031b
+ case 1717900: goto B:119:0x030f
+ case 1717901: goto B:116:0x0303
+ case 1717902: goto B:113:0x02f7
+ case 1717903: goto B:110:0x02eb
+ default: goto B:37:0x01ce A[Catch: Exception -> 0x0e33, RegionRef:SW:36]
+  (r5v41 int) from 0x01ce: SWITCH (r5v41 int)
+ case 1717914: goto B:131:0x033f
+ case 1717915: goto B:128:0x0333
+ case 1717916: goto B:125:0x0327
+ default: goto B:38:0x01d1 A[Catch: Exception -> 0x0e33, RegionRef:SW:37]
+  (r5v41 int) from 0x01d1: SWITCH (r5v41 int)
+ case 1718131: goto B:140:0x0363
+ case 1718132: goto B:137:0x0357
+ case 1718133: goto B:134:0x034b
+ default: goto B:39:0x01d4 A[Catch: Exception -> 0x0e33, RegionRef:SW:38]
+  (r5v41 int) from 0x01d4: SWITCH (r5v41 int)
+ case 1720766: goto B:167:0x03cf
+ case 1720767: goto B:164:0x03c3
+ case 1720768: goto B:161:0x03b7
+ case 1720769: goto B:158:0x03ab
+ case 1720770: goto B:155:0x039f
+ case 1720771: goto B:152:0x0393
+ case 1720772: goto B:149:0x0387
+ case 1720773: goto B:146:0x037b
+ case 1720774: goto B:143:0x036f
+ default: goto B:40:0x01d7 A[Catch: Exception -> 0x0e33, RegionRef:SW:39]
+    	at jadx.core.utils.InsnRemover.removeSsaVar(InsnRemover.java:164)
+    	at jadx.core.utils.InsnRemover.unbindResult(InsnRemover.java:129)
+    	at jadx.core.utils.InsnRemover.unbindInsn(InsnRemover.java:93)
+    	at jadx.core.utils.InsnRemover.remove(InsnRemover.java:226)
+    	at jadx.core.utils.InsnRemover.remove(InsnRemover.java:215)
+    	at jadx.core.dex.visitors.regions.SwitchOverStringVisitor.replaceWithMergedSwitch(SwitchOverStringVisitor.java:355)
+    	at jadx.core.dex.visitors.regions.SwitchOverStringVisitor.restoreSwitchOverString(SwitchOverStringVisitor.java:111)
+    	at jadx.core.dex.visitors.regions.SwitchOverStringVisitor.visitRegion(SwitchOverStringVisitor.java:72)
+    	at jadx.core.dex.visitors.regions.DepthRegionTraversal.traverseIterativeStepInternal(DepthRegionTraversal.java:140)
+    	at jadx.core.dex.visitors.regions.DepthRegionTraversal.traverseIterative(DepthRegionTraversal.java:47)
+    	at jadx.core.dex.visitors.regions.SwitchOverStringVisitor.visit(SwitchOverStringVisitor.java:66)
+     */
+    /* JADX WARN: Failed to restore switch over string. Please report as a decompilation issue */
+    /*
+        Code decompiled incorrectly, please refer to instructions dump.
+        To view partially-correct code enable 'Show inconsistent code' option in preferences
+    */
+    public void addContent(byte[] r66, com.fission.wear.sdk.v2.parse.ParseDataListener r67) {
+        /*
+            Method dump skipped, instruction units count: 3968
+            To view this dump change 'Code comments level' option to 'DEBUG'
+        */
+        throw new UnsupportedOperationException("Method not decompiled: com.fission.wear.sdk.v2.parse.BigDataParseManage.addContent(byte[], com.fission.wear.sdk.v2.parse.ParseDataListener):void");
+    }
+
+    public int bindDevice(int i2, String str) {
+        byte[] bindByteArray = HexUtil.toBindByteArray(str.replace(StrPool.COLON, "").trim());
+        int i3 = i2 % 10000;
+        for (int i4 = 0; i4 < 6; i4++) {
+            i3 += bindByteArray[i4] & 255;
+        }
+        return i3 % 1000000;
+    }
+
+    public NfcCardInfo parseActivateNfcCardInfo(byte[] bArr) {
+        int i2 = bArr[2] & 255;
+        int i3 = bArr[3] & 255;
+        int i4 = i3 + 4;
+        String strByteToHexString = StringUtil.byteToHexString(bArr, 4, i4);
+        int i5 = i3 + 6;
+        String strByteToHexString2 = StringUtil.byteToHexString(bArr, i4, i5);
+        int i6 = i3 + 7;
+        String strByteToHexString3 = StringUtil.byteToHexString(bArr, i5, i6);
+        int i7 = i3 + 8;
+        int i8 = (bArr[i6] & 255) + i7;
+        NfcCardInfo nfcCardInfo = new NfcCardInfo(i2, strByteToHexString, strByteToHexString2, strByteToHexString3, StringUtil.byteToString(bArr, i7, i8), bArr[i8] & 255);
+        FissionLogUtils.d("wl", "-----parseActivateNfcCardInfo--------" + nfcCardInfo);
+        return nfcCardInfo;
+    }
+
+    public List<AirPressureRecord> parseAirPressureRecord(byte[] bArr) {
+        int length = bArr.length / 496;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 496;
+            AirPressureRecord airPressureRecord = new AirPressureRecord();
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            airPressureRecord.setTime(numberHighEnd);
+            int i5 = i3 + 8;
+            airPressureRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 10;
+            long numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60;
+            airPressureRecord.setWeek(NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60);
+            int i7 = i3 + 12;
+            airPressureRecord.setNumber(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+            int i8 = i3 + 14;
+            airPressureRecord.setLength(NumberUtil.parseNumberHighEnd(bArr, i7, i8));
+            airPressureRecord.setType(NumberUtil.parseNumberHighEnd(bArr, i8, i3 + 15));
+            ArrayList arrayList2 = new ArrayList();
+            for (int i9 = 0; i9 < airPressureRecord.getNumber(); i9++) {
+                if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                    int i10 = i3 + 16 + (i9 * 8);
+                    AirPressureRecord.Detail detail = airPressureRecord.new Detail();
+                    int i11 = i10 + 4;
+                    int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i10, i11);
+                    int signedIntLittleEndian = NumberUtil.parseSignedIntLittleEndian(bArr, i11, i10 + 6);
+                    detail.setAirPressureValue(numberHighEnd3);
+                    detail.setAltitude(signedIntLittleEndian);
+                    arrayList2.add(detail);
+                }
+                j2 += numberHighEnd2;
+            }
+            airPressureRecord.setDetails(arrayList2);
+            arrayList.add(airPressureRecord);
+        }
+        return arrayList;
+    }
+
+    public List<AirPressureRecord> parseAirPressureRecord2(byte[] bArr) {
+        int length = bArr.length / 496;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 496;
+            AirPressureRecord airPressureRecord = new AirPressureRecord();
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            airPressureRecord.setTime(numberHighEnd);
+            int i5 = i3 + 8;
+            airPressureRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 10;
+            long numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60;
+            airPressureRecord.setWeek(NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60);
+            int i7 = i3 + 12;
+            airPressureRecord.setNumber(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+            int i8 = i3 + 14;
+            airPressureRecord.setLength(NumberUtil.parseNumberHighEnd(bArr, i7, i8));
+            airPressureRecord.setType(NumberUtil.parseNumberHighEnd(bArr, i8, i3 + 15));
+            ArrayList arrayList2 = new ArrayList();
+            for (int i9 = 0; i9 < airPressureRecord.getNumber(); i9++) {
+                if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                    int i10 = i3 + 16 + (i9 * 8);
+                    AirPressureRecord.Detail detail = airPressureRecord.new Detail();
+                    int i11 = i10 + 4;
+                    int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i10, i11);
+                    int signedIntLittleEndian = NumberUtil.parseSignedIntLittleEndian(bArr, i11, i10 + 6);
+                    detail.setAirPressureValue(numberHighEnd3);
+                    detail.setAltitude(signedIntLittleEndian);
+                    arrayList2.add(detail);
+                }
+                j2 += numberHighEnd2;
+            }
+            airPressureRecord.setDetails(arrayList2);
+            arrayList.add(airPressureRecord);
+        }
+        return arrayList;
+    }
+
+    public List<AuthorizationCode> parseAuthorizationCodes(byte[] bArr) {
+        ArrayList arrayList = new ArrayList();
+        int i2 = bArr[4] & 255;
+        if (i2 > 0) {
+            int i3 = 5;
+            for (int i4 = 0; i4 != i2; i4++) {
+                AuthorizationCode authorizationCode = new AuthorizationCode();
+                authorizationCode.setType(bArr[i3] & 255);
+                int i5 = bArr[i3 + 1] & 255;
+                int i6 = i3 + 2;
+                int i7 = i5 + i6;
+                authorizationCode.setCode(StringUtil.byteToString(bArr, i6, i7));
+                arrayList.add(authorizationCode);
+                i3 = i7 + 1;
+            }
+        }
+        FissionLogUtils.d("wl", "获取设备授权码：" + arrayList.toString());
+        return arrayList;
+    }
+
+    public BloodComponentPara parseBloodComponentPara(byte[] bArr) {
+        boolean z = bArr[0] == 1;
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 2, 4);
+        float floatLittleEndian = NumberUtil.parseFloatLittleEndian(bArr, 4, 8);
+        float floatLittleEndian2 = NumberUtil.parseFloatLittleEndian(bArr, 8, 12);
+        float floatLittleEndian3 = NumberUtil.parseFloatLittleEndian(bArr, 12, 16);
+        float floatLittleEndian4 = NumberUtil.parseFloatLittleEndian(bArr, 16, 20);
+        BloodComponentPara bloodComponentPara = new BloodComponentPara();
+        bloodComponentPara.setEnable(z);
+        bloodComponentPara.setUricAcid(numberHighEnd);
+        bloodComponentPara.setTotalCholesterol(floatLittleEndian);
+        bloodComponentPara.setTriglyceride(floatLittleEndian2);
+        bloodComponentPara.setHighDensityLipoprotein(floatLittleEndian3);
+        bloodComponentPara.setLowDensityLipoprotein(floatLittleEndian4);
+        return bloodComponentPara;
+    }
+
+    public List<BloodComponentModel> parseBloodComponentRecord(byte[] bArr) {
+        int length = bArr.length / 1216;
+        ArrayList arrayList = new ArrayList();
+        int i2 = 0;
+        while (i2 < length) {
+            int i3 = i2 * 1216;
+            BloodComponentModel bloodComponentModel = new BloodComponentModel();
+            long numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i3 + 4);
+            bloodComponentModel.setTime(numberHighEnd);
+            int i4 = i3 + 10;
+            long numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i3 + 8, i4) * 60;
+            bloodComponentModel.setWeek(numberHighEnd2);
+            int i5 = i3 + 12;
+            bloodComponentModel.setEffectiveNumber(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 14;
+            bloodComponentModel.setRecordLength(NumberUtil.parseNumberHighEnd(bArr, i5, i6));
+            bloodComponentModel.setTime(NumberUtil.parseNumberHighEnd(bArr, i6, i3 + 15));
+            ArrayList arrayList2 = new ArrayList();
+            int i7 = 0;
+            while (i7 < bloodComponentModel.getEffectiveNumber()) {
+                if (numberHighEnd >= BigDataTaskUtil.startTime && numberHighEnd <= BigDataTaskUtil.endTime) {
+                    int i8 = i3 + 16 + (i7 * 20);
+                    BloodComponentModel.BloodComponent bloodComponent = bloodComponentModel.new BloodComponent();
+                    int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i8, i8 + 2);
+                    int i9 = i8 + 8;
+                    float floatLittleEndian = NumberUtil.parseFloatLittleEndian(bArr, i8 + 4, i9);
+                    int i10 = i8 + 12;
+                    float floatLittleEndian2 = NumberUtil.parseFloatLittleEndian(bArr, i9, i10);
+                    int i11 = i8 + 16;
+                    float floatLittleEndian3 = NumberUtil.parseFloatLittleEndian(bArr, i10, i11);
+                    float floatLittleEndian4 = NumberUtil.parseFloatLittleEndian(bArr, i11, i8 + 20);
+                    bloodComponent.setUricAcid(numberHighEnd3);
+                    bloodComponent.setTotalCholesterol(floatLittleEndian);
+                    bloodComponent.setTriglyceride(floatLittleEndian2);
+                    bloodComponent.setHighDensityLipoprotein(floatLittleEndian3);
+                    bloodComponent.setLowDensityLipoprotein(floatLittleEndian4);
+                    bloodComponent.setTime(Long.valueOf(numberHighEnd));
+                    arrayList2.add(bloodComponent);
+                    bloodComponentModel.setBloodComponentList(arrayList2);
+                }
+                numberHighEnd += numberHighEnd2;
+                i7++;
+                length = length;
+                i2 = i2;
+                i3 = i3;
+            }
+            arrayList.add(bloodComponentModel);
+            i2++;
+        }
+        return arrayList;
+    }
+
+    public BloodPressurePara parseBloodPressurePara(byte[] bArr) {
+        boolean z = bArr[0] == 1;
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 1, 2);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 2, 3);
+        BloodPressurePara bloodPressurePara = new BloodPressurePara();
+        bloodPressurePara.setEnable(z);
+        bloodPressurePara.setSystolicPressure(numberHighEnd);
+        bloodPressurePara.setDiastolicPressure(numberHighEnd2);
+        return bloodPressurePara;
+    }
+
+    public List<BloodPressureRecord> parseBloodPressureRecord(byte[] bArr) {
+        int length = bArr.length / 136;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 136;
+            BloodPressureRecord bloodPressureRecord = new BloodPressureRecord();
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            bloodPressureRecord.setTime(numberHighEnd);
+            int i5 = i3 + 8;
+            bloodPressureRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 10;
+            long numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60;
+            bloodPressureRecord.setWeek(NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60);
+            int i7 = i3 + 12;
+            bloodPressureRecord.setNumber(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+            bloodPressureRecord.setType(NumberUtil.parseNumberHighEnd(bArr, i7, i3 + 13));
+            bloodPressureRecord.getNumber();
+            ArrayList arrayList2 = new ArrayList();
+            for (int i8 = 0; i8 < bloodPressureRecord.getNumber(); i8++) {
+                if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                    int i9 = i3 + 16 + (i8 * 2);
+                    BloodPressureRecord.Detail detail = bloodPressureRecord.new Detail();
+                    int i10 = i9 + 1;
+                    int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i9, i10);
+                    int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, i10, i9 + 2);
+                    if (numberHighEnd3 != 255 && numberHighEnd3 != 0 && numberHighEnd4 != 0 && numberHighEnd4 != 255) {
+                        detail.setUtc(j2);
+                        detail.setPbMax(numberHighEnd3);
+                        detail.setPbMin(numberHighEnd4);
+                        arrayList2.add(detail);
+                    }
+                }
+                j2 += numberHighEnd2;
+            }
+            bloodPressureRecord.setDetails(arrayList2);
+            arrayList.add(bloodPressureRecord);
+        }
+        return arrayList;
+    }
+
+    public BloodSugarComponentPara parseBloodSugarPara(byte[] bArr) {
+        boolean z = bArr[0] == 1;
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 4, 8);
+        float floatLittleEndian = NumberUtil.parseFloatLittleEndian(bArr, 8, 12);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 12, 16);
+        float floatLittleEndian2 = NumberUtil.parseFloatLittleEndian(bArr, 16, 20);
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 20, 24);
+        float floatLittleEndian3 = NumberUtil.parseFloatLittleEndian(bArr, 24, 28);
+        int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 28, 32);
+        float floatLittleEndian4 = NumberUtil.parseFloatLittleEndian(bArr, 32, 36);
+        int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, 36, 40);
+        float floatLittleEndian5 = NumberUtil.parseFloatLittleEndian(bArr, 40, 44);
+        int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr, 44, 48);
+        float floatLittleEndian6 = NumberUtil.parseFloatLittleEndian(bArr, 48, 52);
+        BloodSugarComponentPara bloodSugarComponentPara = new BloodSugarComponentPara();
+        bloodSugarComponentPara.setEnable(z);
+        bloodSugarComponentPara.setPreBreakfastTime(numberHighEnd);
+        bloodSugarComponentPara.setPreBreakfastGlucose(floatLittleEndian);
+        bloodSugarComponentPara.setPostBreakfastTime(numberHighEnd2);
+        bloodSugarComponentPara.setPostBreakfastGlucose(floatLittleEndian2);
+        bloodSugarComponentPara.setPreLunchTime(numberHighEnd3);
+        bloodSugarComponentPara.setPreLunchGlucose(floatLittleEndian3);
+        bloodSugarComponentPara.setPostLunchTime(numberHighEnd4);
+        bloodSugarComponentPara.setPostLunchGlucose(floatLittleEndian4);
+        bloodSugarComponentPara.setPreDinnerTime(numberHighEnd5);
+        bloodSugarComponentPara.setPreDinnerGlucose(floatLittleEndian5);
+        bloodSugarComponentPara.setPostDinnerTime(numberHighEnd6);
+        bloodSugarComponentPara.setPostDinnerGlucose(floatLittleEndian6);
+        return bloodSugarComponentPara;
+    }
+
+    public List<BloodSugarComponentModel> parseBloodSugarRecord(byte[] bArr) {
+        int length = bArr.length / 256;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 256;
+            BloodSugarComponentModel bloodSugarComponentModel = new BloodSugarComponentModel();
+            long numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i3 + 4);
+            bloodSugarComponentModel.setTime(numberHighEnd);
+            int i4 = i3 + 10;
+            long numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i3 + 8, i4) * 60;
+            bloodSugarComponentModel.setWeek(numberHighEnd2);
+            int i5 = i3 + 12;
+            bloodSugarComponentModel.setEffectiveNumber(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 14;
+            bloodSugarComponentModel.setRecordLength(NumberUtil.parseNumberHighEnd(bArr, i5, i6));
+            bloodSugarComponentModel.setType(NumberUtil.parseNumberHighEnd(bArr, i6, i3 + 15));
+            ArrayList arrayList2 = new ArrayList();
+            for (int i7 = 0; i7 < 60; i7++) {
+                if (numberHighEnd >= BigDataTaskUtil.startTime && numberHighEnd <= BigDataTaskUtil.endTime) {
+                    int i8 = i3 + 16 + (i7 * 4);
+                    arrayList2.add(new BloodSugarComponentModel.SugarDetail(Float.valueOf(NumberUtil.parseFloatLittleEndian(bArr, i8, i8 + 4)), Long.valueOf(numberHighEnd)));
+                }
+                numberHighEnd += numberHighEnd2;
+            }
+            Collections.sort(arrayList, new Comparator() { // from class: com.fission.wear.sdk.v2.parse.BigDataParseManage$$ExternalSyntheticLambda0
+                @Override // java.util.Comparator
+                public final int compare(Object obj, Object obj2) {
+                    return BigDataParseManage.lambda$parseBloodSugarRecord$1((BloodSugarComponentModel) obj, (BloodSugarComponentModel) obj2);
+                }
+            });
+            bloodSugarComponentModel.setBloodComponentList(arrayList2);
+            arrayList.add(bloodSugarComponentModel);
+        }
+        return arrayList;
+    }
+
+    public SleepRecord parseCurSleepRecord(byte[] bArr) {
+        SleepRecord sleepRecord = new SleepRecord();
+        sleepRecord.setUtcTime(NumberUtil.parseNumberHighEnd(bArr, 0, 4));
+        sleepRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, 4, 5));
+        sleepRecord.setNap(NumberUtil.parseNumberHighEnd(bArr, 5, 6) == 1);
+        sleepRecord.setNapStartPosition(NumberUtil.parseNumberHighEnd(bArr, 6, 7));
+        sleepRecord.setStartTime(NumberUtil.parseNumberHighEnd(bArr, 8, 12));
+        sleepRecord.setEndTime(NumberUtil.parseNumberHighEnd(bArr, 12, 16));
+        sleepRecord.setDeepTime(NumberUtil.parseNumberHighEnd(bArr, 16, 18));
+        sleepRecord.setLightTime(NumberUtil.parseNumberHighEnd(bArr, 18, 20));
+        sleepRecord.setRestingHeartRate(NumberUtil.parseNumberHighEnd(bArr, 22, 23));
+        byte[] bArr2 = new byte[1];
+        System.arraycopy(bArr, 23, bArr2, 0, 1);
+        sleepRecord.setNumber(bArr2[0]);
+        ArrayList arrayList = new ArrayList();
+        sleepRecord.getNumber();
+        for (int i2 = 0; i2 < sleepRecord.getNumber(); i2++) {
+            int i3 = i2 * 4;
+            int i4 = i3 + 24;
+            SleepRecord.Detail detail = sleepRecord.new Detail();
+            int napStartPosition = sleepRecord.getNapStartPosition();
+            if (!sleepRecord.isNap()) {
+                detail.setStatus(bArr[i4] & 255);
+            } else if (napStartPosition == 0) {
+                if ((bArr[i4] & 255) != 0) {
+                    detail.setStatus(4);
+                } else {
+                    detail.setStatus(6);
+                }
+            } else if (i2 > napStartPosition) {
+                if ((bArr[i4] & 255) != 0) {
+                    detail.setStatus(4);
+                } else {
+                    detail.setStatus(6);
+                }
+            } else if (i2 == napStartPosition && (bArr[i4] & 255) == 0) {
+                detail.setStatus(5);
+            } else {
+                detail.setStatus(bArr[i4] & 255);
+            }
+            detail.setTime(NumberUtil.parseNumberHighEnd(bArr, i3 + 26, i3 + 28));
+            arrayList.add(detail);
+        }
+        sleepRecord.setDetails(arrayList);
+        return sleepRecord;
+    }
+
+    public List<DaysReport> parseDaysReport(byte[] bArr) {
+        ArrayList arrayList = new ArrayList();
+        int i2 = 0;
+        for (int length = bArr.length / 60; i2 < length; length = length) {
+            int i3 = i2 * 60;
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                int i5 = i3 + 8;
+                int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i4, i5);
+                int i6 = i3 + 12;
+                int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i5, i6);
+                int i7 = i3 + 16;
+                int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, i6, i7);
+                int i8 = i3 + 20;
+                int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, i7, i8);
+                int i9 = bArr[i8] & 255;
+                int i10 = bArr[i3 + 21] & 255;
+                int i11 = bArr[i3 + 22] & 255;
+                int i12 = bArr[i3 + 23] & 255;
+                int i13 = i3 + 26;
+                int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr, i3 + 24, i13);
+                int i14 = i3 + 28;
+                int numberHighEnd7 = NumberUtil.parseNumberHighEnd(bArr, i13, i14);
+                int i15 = i3 + 30;
+                int numberHighEnd8 = NumberUtil.parseNumberHighEnd(bArr, i14, i15);
+                int i16 = i3 + 32;
+                int i17 = i3 + 36;
+                int i18 = i3 + 37;
+                arrayList.add(new DaysReport(numberHighEnd, numberHighEnd2, numberHighEnd3, numberHighEnd4, numberHighEnd5, i9, i10, i11, i12, numberHighEnd6, numberHighEnd7, numberHighEnd8, NumberUtil.parseNumberHighEnd(bArr, i15, i16), bArr[i16] & 255, bArr[i3 + 33] & 255, NumberUtil.parseNumberHighEnd(bArr, i3 + 34, i17), NumberUtil.parseNumberHighEnd(bArr, i17, i18), NumberUtil.parseNumberHighEnd(bArr, i18, i3 + 38)));
+            }
+            i2++;
+        }
+        return arrayList;
+    }
+
+    public DkWaterRemind parseDkWaterRemind(byte[] bArr) {
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 0, 2);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 2, 4);
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 4, 6);
+        boolean z = bArr[6] == 1;
+        DkWaterRemind dkWaterRemind = new DkWaterRemind();
+        dkWaterRemind.setStartTime(numberHighEnd);
+        dkWaterRemind.setEndTime(numberHighEnd2);
+        dkWaterRemind.setRemindWeek(numberHighEnd3);
+        dkWaterRemind.setEnable(z);
+        return dkWaterRemind;
+    }
+
+    public DndRemind parseDndRemind(byte[] bArr) {
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 0, 2);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 2, 4);
+        DndRemind dndRemind = new DndRemind();
+        boolean z = bArr[4] == 1;
+        dndRemind.setStartTime(numberHighEnd);
+        dndRemind.setEndTime(numberHighEnd2);
+        dndRemind.setEnable(z);
+        return dndRemind;
+    }
+
+    public DownloadFileInfo parseDownloadFileInfo(byte[] bArr) {
+        DownloadFileInfo downloadFileInfo = new DownloadFileInfo();
+        int i2 = bArr[0] & 255;
+        long numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 1, 5);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 5, 9);
+        int i3 = this.index - 9;
+        byte[] bArr2 = new byte[i3];
+        System.arraycopy(bArr, 9, bArr2, 0, i3);
+        downloadFileInfo.setFormat(i2);
+        downloadFileInfo.setSize(numberHighEnd);
+        downloadFileInfo.setCrc(numberHighEnd2);
+        downloadFileInfo.setData(bArr2);
+        FissionLogUtils.d("wl", "下载指定文件（断点续传）：" + downloadFileInfo + ", 实际接收数据长度：" + i3);
+        return downloadFileInfo;
+    }
+
+    public List<ExerGpsDetail> parseExerGpsDetail(byte[] bArr) {
+        ArrayList arrayList = new ArrayList();
+        int length = bArr.length / 736;
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 736;
+            int i4 = 1;
+            if (i3 < bArr.length - 1) {
+                ExerGpsDetail exerGpsDetail = new ExerGpsDetail();
+                int i5 = i3 + 4;
+                int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i5);
+                if (numberHighEnd != Integer.MAX_VALUE && numberHighEnd != 0) {
+                    exerGpsDetail.setTime(numberHighEnd);
+                    int i6 = i3 + 8;
+                    exerGpsDetail.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i5, i6));
+                    int i7 = i3 + 10;
+                    exerGpsDetail.setWeek(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+                    int i8 = i3 + 12;
+                    exerGpsDetail.setNumber(NumberUtil.parseNumberHighEnd(bArr, i7, i8));
+                    exerGpsDetail.setType(NumberUtil.parseNumberHighEnd(bArr, i8, i3 + 13));
+                    exerGpsDetail.getNumber();
+                    int i9 = i3 + 15;
+                    int i10 = i3 + 16;
+                    int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i9, i10);
+                    ArrayList arrayList2 = new ArrayList();
+                    int i11 = 0;
+                    while (i11 < exerGpsDetail.getNumber()) {
+                        int i12 = (i11 * 12) + i10;
+                        ExerGpsDetail.Detail detail = exerGpsDetail.new Detail();
+                        if (numberHighEnd2 == 0) {
+                            int i13 = i12 + 4;
+                            detail.setLongitude(NumberUtil.bytes2Float(bArr, i12, i13));
+                            detail.setLatitude(NumberUtil.bytes2Float(bArr, i13, i12 + 8));
+                        } else {
+                            if (numberHighEnd2 == i4) {
+                                int i14 = i12 + 4;
+                                long longHighEnd = NumberUtil.parseLongHighEnd(bArr, i12, i14);
+                                long longHighEnd2 = NumberUtil.parseLongHighEnd(bArr, i14, i12 + 8);
+                                BigDecimal bigDecimalValueOf = BigDecimal.valueOf(longHighEnd);
+                                BigDecimal bigDecimalValueOf2 = BigDecimal.valueOf(1000000L);
+                                RoundingMode roundingMode = RoundingMode.HALF_UP;
+                                BigDecimal bigDecimalDivide = bigDecimalValueOf.divide(bigDecimalValueOf2, 6, roundingMode);
+                                BigDecimal bigDecimalDivide2 = BigDecimal.valueOf(longHighEnd2).divide(BigDecimal.valueOf(1000000L), 6, roundingMode);
+                                detail.setLongitude(bigDecimalDivide.doubleValue());
+                                detail.setLatitude(bigDecimalDivide2.doubleValue());
+                            }
+                            int i15 = i12 + 9;
+                            detail.setSpeed(NumberUtil.parseNumberHighEnd(bArr, i12 + 8, i15));
+                            int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i15, i12 + 10);
+                            detail.setState(numberHighEnd3 & 1);
+                            detail.setKmAchieved((numberHighEnd3 >> 1) & 1);
+                            detail.setMiAchieved((numberHighEnd3 >> 2) & 1);
+                            arrayList2.add(detail);
+                            i11++;
+                            i4 = i4;
+                        }
+                        int i16 = i12 + 9;
+                        detail.setSpeed(NumberUtil.parseNumberHighEnd(bArr, i12 + 8, i16));
+                        int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, i16, i12 + 10);
+                        detail.setState(numberHighEnd4 & 1);
+                        detail.setKmAchieved((numberHighEnd4 >> 1) & 1);
+                        detail.setMiAchieved((numberHighEnd4 >> 2) & 1);
+                        arrayList2.add(detail);
+                        i11++;
+                        i4 = i4;
+                    }
+                    FissionLogUtils.d("wl", "------GPS经纬度信息-----" + arrayList2.toString());
+                    exerGpsDetail.setDetails(arrayList2);
+                    if (exerGpsDetail.getTime() >= BigDataTaskUtil.startTime && exerGpsDetail.getTime() <= BigDataTaskUtil.endTime) {
+                        arrayList.add(exerGpsDetail);
+                    }
+                }
+            }
+        }
+        Collections.sort(arrayList, new i());
+        return arrayList;
+    }
+
+    public List<ExerciseDetail> parseExerciseDetail(byte[] bArr) {
+        int i2;
+        int i3;
+        int i4;
+        int i5;
+        int i6;
+        int i7;
+        int i8;
+        boolean z;
+        int i9;
+        int i10;
+        int numberHighEnd;
+        int numberHighEnd2;
+        byte[] bArr2 = bArr;
+        int length = bArr2.length / 736;
+        ArrayList arrayList = new ArrayList();
+        int i11 = 0;
+        while (i11 < length) {
+            int i12 = i11 * 736;
+            int i13 = i12 + 4;
+            int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr2, i12, i13);
+            if (numberHighEnd3 == Integer.MAX_VALUE || numberHighEnd3 == 0) {
+                i2 = length;
+                i3 = i11;
+            } else {
+                int i14 = i12 + 8;
+                int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr2, i13, i14);
+                int i15 = i12 + 10;
+                int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr2, i14, i15);
+                int i16 = i12 + 12;
+                int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr2, i15, i16);
+                int i17 = i12 + 14;
+                int numberHighEnd7 = NumberUtil.parseNumberHighEnd(bArr2, i16, i17);
+                byte b2 = bArr2[i17];
+                int i18 = bArr2[i12 + 15] & 255;
+                ArrayList arrayList2 = new ArrayList();
+                int i19 = numberHighEnd3;
+                int i20 = 0;
+                while (i20 < 60) {
+                    int i21 = i11;
+                    int i22 = i12;
+                    long j2 = i19;
+                    if (j2 < BigDataTaskUtil.startTime || j2 > BigDataTaskUtil.endTime + 60) {
+                        i4 = i19;
+                    } else {
+                        if (i18 == 2) {
+                            int i23 = i22 + (i20 * 12);
+                            int numberHighEnd8 = NumberUtil.parseNumberHighEnd(bArr2, i23 + 16, i23 + 17);
+                            int i24 = i23 + 19;
+                            int numberHighEnd9 = NumberUtil.parseNumberHighEnd(bArr2, i23 + 18, i24);
+                            int i25 = i23 + 20;
+                            int numberHighEnd10 = NumberUtil.parseNumberHighEnd(bArr2, i24, i25);
+                            int i26 = i23 + 22;
+                            int numberHighEnd11 = NumberUtil.parseNumberHighEnd(bArr2, i25, i26);
+                            int i27 = i23 + 24;
+                            int numberHighEnd12 = NumberUtil.parseNumberHighEnd(bArr2, i26, i27);
+                            int i28 = i23 + 26;
+                            i4 = i19;
+                            arrayList2.add(new ExerciseDetailRecord(i4, numberHighEnd8, numberHighEnd9, numberHighEnd10, numberHighEnd11, numberHighEnd12, NumberUtil.parseNumberHighEnd(bArr2, i27, i28), NumberUtil.parseNumberHighEnd(bArr2, i28, i23 + 28)));
+                        } else {
+                            length = length;
+                            i4 = i19;
+                            int i29 = i22 + (i20 * 12);
+                            int i30 = i29 + 18;
+                            int numberHighEnd13 = NumberUtil.parseNumberHighEnd(bArr2, i29 + 16, i30);
+                            int i31 = i29 + 20;
+                            int numberHighEnd14 = NumberUtil.parseNumberHighEnd(bArr2, i30, i31);
+                            int i32 = i29 + 22;
+                            i8 = i18;
+                            int numberHighEnd15 = NumberUtil.parseNumberHighEnd(bArr2, i31, i32);
+                            i7 = i22;
+                            int i33 = i29 + 24;
+                            int numberHighEnd16 = NumberUtil.parseNumberHighEnd(bArr2, i32, i33);
+                            i6 = numberHighEnd4;
+                            int i34 = i29 + 25;
+                            int numberHighEnd17 = NumberUtil.parseNumberHighEnd(bArr2, i33, i34);
+                            i5 = numberHighEnd5;
+                            int i35 = i29 + 26;
+                            int numberHighEnd18 = NumberUtil.parseNumberHighEnd(bArr2, i34, i35);
+                            if (i8 == 0) {
+                                int i36 = i29 + 27;
+                                numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr2, i35, i36);
+                                numberHighEnd = NumberUtil.parseNumberHighEnd(bArr2, i36, i29 + 28);
+                                i9 = 0;
+                                i10 = 0;
+                                z = false;
+                            } else {
+                                int numberHighEnd19 = NumberUtil.parseNumberHighEnd(bArr2, i30, i31);
+                                int numberHighEnd20 = NumberUtil.parseNumberHighEnd(bArr2, i35, i29 + 28);
+                                FissionLogUtils.d("wl", "当前每公里配速：" + numberHighEnd19 + ",当前每英里配速：" + numberHighEnd20);
+                                z = true;
+                                i9 = numberHighEnd19;
+                                i10 = numberHighEnd20;
+                                numberHighEnd = 0;
+                                numberHighEnd2 = 0;
+                            }
+                            int i37 = (numberHighEnd18 == 0 || numberHighEnd18 == 255) ? 0 : numberHighEnd18;
+                            if (numberHighEnd15 == 65535 || numberHighEnd16 == 65535 || numberHighEnd14 == 65535 || numberHighEnd17 == 255 || numberHighEnd2 == 255 || numberHighEnd == 255) {
+                                i19 = i4;
+                            } else {
+                                arrayList2.add(new ExerciseDetailRecord(i4, numberHighEnd13, numberHighEnd14, numberHighEnd15, numberHighEnd16, numberHighEnd17, i37, numberHighEnd2, numberHighEnd, i9, i10, z));
+                                i19 = i4 + i5;
+                            }
+                        }
+                        i20++;
+                        bArr2 = bArr;
+                        i11 = i21;
+                        length = length;
+                        i18 = i8;
+                        i12 = i7;
+                        numberHighEnd4 = i6;
+                        numberHighEnd5 = i5;
+                    }
+                    i8 = i18;
+                    i7 = i22;
+                    i6 = numberHighEnd4;
+                    i5 = numberHighEnd5;
+                    i19 = i4 + i5;
+                    i20++;
+                    bArr2 = bArr;
+                    i11 = i21;
+                    length = length;
+                    i18 = i8;
+                    i12 = i7;
+                    numberHighEnd4 = i6;
+                    numberHighEnd5 = i5;
+                }
+                i2 = length;
+                i3 = i11;
+                int i38 = numberHighEnd4;
+                int i39 = numberHighEnd5;
+                long j3 = numberHighEnd3;
+                if (j3 >= BigDataTaskUtil.startTime && j3 <= BigDataTaskUtil.endTime) {
+                    arrayList.add(new ExerciseDetail(numberHighEnd3, i38, i39, numberHighEnd6, numberHighEnd7, b2, arrayList2));
+                }
+            }
+            i11 = i3 + 1;
+            bArr2 = bArr;
+            length = i2;
+        }
+        Collections.sort(arrayList, new h());
+        return arrayList;
+    }
+
+    public List<ExerciseList> parseExerciseList(byte[] bArr) {
+        int length = bArr.length / 20;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 20;
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                int i5 = i3 + 8;
+                int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i4, i5);
+                int i6 = i3 + 12;
+                int i7 = i3 + 16;
+                arrayList.add(new ExerciseList(numberHighEnd, numberHighEnd2, NumberUtil.parseNumberHighEnd(bArr, i5, i6), NumberUtil.parseNumberHighEnd(bArr, i6, i7), bArr[i7] & 255));
+            }
+        }
+        Collections.sort(arrayList, new d());
+        return arrayList;
+    }
+
+    public List<ExerciseReport> parseExerciseReport(byte[] bArr) {
+        ArrayList arrayList;
+        StringUtil.transLog(2, bArr, 60, "ParseExerciseReport");
+        ArrayList arrayList2 = new ArrayList();
+        int i2 = 0;
+        for (int length = bArr.length / 256; i2 < length; length = length) {
+            int i3 = i2 * 256;
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            if (j2 < BigDataTaskUtil.startTime || j2 > BigDataTaskUtil.endTime) {
+                arrayList = arrayList2;
+            } else {
+                int i5 = i3 + 8;
+                int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i4, i5);
+                int i6 = i3 + 12;
+                int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i5, i6);
+                int i7 = i3 + 16;
+                int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, i6, i7);
+                int i8 = i3 + 20;
+                int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, i7, i8);
+                int i9 = i3 + 24;
+                int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr, i8, i9);
+                int i10 = i3 + 28;
+                int numberHighEnd7 = NumberUtil.parseNumberHighEnd(bArr, i9, i10);
+                int i11 = i3 + 32;
+                int numberHighEnd8 = NumberUtil.parseNumberHighEnd(bArr, i10, i11);
+                int i12 = i3 + 36;
+                int numberHighEnd9 = NumberUtil.parseNumberHighEnd(bArr, i11, i12);
+                int i13 = bArr[i12] & 255;
+                int i14 = bArr[i3 + 37] & 255;
+                int i15 = bArr[i3 + 38] & 255;
+                int i16 = bArr[i3 + 39] & 255;
+                ArrayList arrayList3 = arrayList2;
+                int i17 = bArr[i3 + 40] & 255;
+                int i18 = bArr[i3 + 41] & 255;
+                int i19 = i3 + 44;
+                int numberHighEnd10 = NumberUtil.parseNumberHighEnd(bArr, i3 + 42, i19);
+                ArrayList arrayList4 = new ArrayList();
+                int i20 = 0;
+                while (i20 < 20) {
+                    int i21 = i19 + (i20 * 8);
+                    int i22 = i20;
+                    int i23 = i21 + 4;
+                    arrayList4.add(new ExerciseReportDetail(NumberUtil.parseNumberHighEnd(bArr, i21, i23) * 1000, NumberUtil.parseNumberHighEnd(bArr, i23, i21 + 8) * 1000));
+                    i20 = i22 + 1;
+                    i14 = i14;
+                }
+                int i24 = i14;
+                int i25 = i3 + 208;
+                float fArrayToFloat = NumberUtil.arrayToFloat(bArr, i3 + 204, i25);
+                int i26 = i3 + 212;
+                float fArrayToFloat2 = NumberUtil.arrayToFloat(bArr, i25, i26);
+                int i27 = i3 + 216;
+                int numberHighEnd11 = NumberUtil.parseNumberHighEnd(bArr, i26, i27);
+                int i28 = i3 + 220;
+                int numberHighEnd12 = NumberUtil.parseNumberHighEnd(bArr, i27, i28);
+                int i29 = i3 + 222;
+                int numberHighEnd13 = NumberUtil.parseNumberHighEnd(bArr, i28, i29);
+                int i30 = i3 + 224;
+                int numberHighEnd14 = NumberUtil.parseNumberHighEnd(bArr, i29, i30);
+                int i31 = i3 + 226;
+                int numberHighEnd15 = NumberUtil.parseNumberHighEnd(bArr, i30, i31);
+                int i32 = i3 + 228;
+                int numberHighEnd16 = NumberUtil.parseNumberHighEnd(bArr, i31, i32);
+                int i33 = i3 + 230;
+                int numberHighEnd17 = NumberUtil.parseNumberHighEnd(bArr, i32, i33);
+                int i34 = i3 + 232;
+                int numberHighEnd18 = NumberUtil.parseNumberHighEnd(bArr, i33, i34);
+                int numberHighEnd19 = NumberUtil.parseNumberHighEnd(bArr, i34, i3 + HebrewProber.FINAL_KAF);
+                int i35 = i3 + 242;
+                int numberHighEnd20 = NumberUtil.parseNumberHighEnd(bArr, i3 + 241, i35);
+                int i36 = i3 + 244;
+                int numberHighEnd21 = NumberUtil.parseNumberHighEnd(bArr, i35, i36);
+                int i37 = i3 + 246;
+                int numberHighEnd22 = NumberUtil.parseNumberHighEnd(bArr, i36, i37);
+                int numberHighEnd23 = NumberUtil.parseNumberHighEnd(bArr, i37, i3 + SerialTrans.MTU_MAX);
+                ExerciseReport exerciseReport = new ExerciseReport();
+                exerciseReport.setUtcTime(numberHighEnd);
+                exerciseReport.setBodyVersion(numberHighEnd2);
+                exerciseReport.setBeginTime(numberHighEnd3);
+                exerciseReport.setEndTime(numberHighEnd4);
+                exerciseReport.setTotalTime(numberHighEnd5);
+                exerciseReport.setTotalStep(numberHighEnd6);
+                exerciseReport.setTotalCalorie(numberHighEnd7);
+                exerciseReport.setTotalDistance(numberHighEnd8);
+                exerciseReport.setTotalTrackDistance(numberHighEnd9);
+                exerciseReport.setModel(i13);
+                exerciseReport.setHighHR(i24);
+                exerciseReport.setLowHR(i15);
+                exerciseReport.setAvgHR(i16);
+                exerciseReport.setMaxStride(i17);
+                exerciseReport.setAvgStride(i18);
+                exerciseReport.setSportCount(numberHighEnd10);
+                exerciseReport.setMaxSpeed(fArrayToFloat);
+                exerciseReport.setAvgSpeed(fArrayToFloat2);
+                exerciseReport.setNotTrackAvgSpeed(numberHighEnd11);
+                exerciseReport.setHasTrackAvgSpeed(numberHighEnd12);
+                exerciseReport.setRepeatSportWeek(numberHighEnd13);
+                exerciseReport.setSwingNumber(numberHighEnd14);
+                exerciseReport.setDetails(arrayList4);
+                exerciseReport.setWarmUpEsTime(numberHighEnd15);
+                exerciseReport.setFatBurningTime(numberHighEnd16);
+                exerciseReport.setAerobicEnduranceTime(numberHighEnd17);
+                exerciseReport.setHighAerobicEnduranceTime(numberHighEnd18);
+                exerciseReport.setAnaerobicTime(numberHighEnd19);
+                exerciseReport.setSwimStyle(numberHighEnd20);
+                exerciseReport.setSwolf(numberHighEnd21);
+                exerciseReport.setPoolLength(numberHighEnd22);
+                exerciseReport.setAvgStrokeRate(numberHighEnd23);
+                arrayList = arrayList3;
+                arrayList.add(exerciseReport);
+            }
+            i2++;
+            arrayList2 = arrayList;
+        }
+        ArrayList arrayList5 = arrayList2;
+        Collections.sort(arrayList5, new e());
+        return arrayList5;
+    }
+
+    public FemalePhysiology parseFemalePhysiology(byte[] bArr) {
+        return new FemalePhysiology();
+    }
+
+    public List<FissionAlarm> parseFissionAlarm(byte[] bArr) {
+        int length = bArr.length / 60;
+        ArrayList arrayList = new ArrayList();
+        ArrayList arrayList2 = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            FissionAlarm fissionAlarm = new FissionAlarm(1, 1, true, 1L, 1);
+            int i3 = i2 * 60;
+            int i4 = i3 + 4;
+            fissionAlarm.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i3, i4));
+            fissionAlarm.setIndex(bArr[i4] & 255);
+            int i5 = bArr[i3 + 5] & 255;
+            fissionAlarm.setAlarmActive(i5 == 1);
+            fissionAlarm.setIsvalied(i5);
+            fissionAlarm.setType(bArr[i3 + 6] & 255);
+            fissionAlarm.setOpen((bArr[i3 + 7] & 255) == 1);
+            fissionAlarm.setAlarmState(bArr[i3 + 8] & 255);
+            fissionAlarm.setAlarmDelayAlert((bArr[i3 + 9] & 255) == 1);
+            fissionAlarm.setWeekCode(bArr[i3 + 10] & 255);
+            int i6 = i3 + 14;
+            fissionAlarm.setShakeType(NumberUtil.parseNumberHighEnd(bArr, i3 + 12, i6));
+            int i7 = i3 + 16;
+            fissionAlarm.setYear(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+            fissionAlarm.setMonth(bArr[i7] & 255);
+            fissionAlarm.setDay(bArr[i3 + 17] & 255);
+            fissionAlarm.setHour(bArr[i3 + 18] & 255);
+            fissionAlarm.setMinute(bArr[i3 + 19] & 255);
+            fissionAlarm.setAlertCount(bArr[i3 + 20] & 255);
+            fissionAlarm.setAlertedCount(bArr[i3 + 21] & 255);
+            fissionAlarm.setAlertIntervalTime(bArr[i3 + 22] & 255);
+            fissionAlarm.setRemarkLength(bArr[i3 + 23] & 255);
+            fissionAlarm.setRemark(StringUtil.byteToString(bArr, i3 + 24, i3 + 48));
+            arrayList.add(fissionAlarm);
+            if (i5 == 1) {
+                Calendar calendar = Calendar.getInstance();
+                calendar.set(11, fissionAlarm.getHour());
+                calendar.set(12, fissionAlarm.getMinute());
+                fissionAlarm.setTimes(DateUtil.getTimeStamp(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(calendar.getTime())));
+                arrayList2.add(fissionAlarm);
+            }
+        }
+        FissionAlarmCache fissionAlarmCache = new FissionAlarmCache();
+        fissionAlarmCache.setFissionAlarms(arrayList2);
+        CacheDoubleUtils.getInstance().put(CacheDoubleKey.CD_KEY_ALARM_CACHE, fissionAlarmCache);
+        FissionLogUtils.d("wl", "有效闹钟缓存：" + fissionAlarmCache.toString());
+        return arrayList;
+    }
+
+    public List<HandMeasureInfoBean> parseHandMeasureInfoBean(byte[] bArr) {
+        int length = bArr.length / 8;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 8;
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            int i5 = i3 + 5;
+            int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i4, i5);
+            int i6 = i3 + 6;
+            int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i5, i6);
+            int i7 = i3 + 7;
+            arrayList.add(new HandMeasureInfoBean(numberHighEnd, numberHighEnd2, numberHighEnd3, NumberUtil.parseNumberHighEnd(bArr, i6, i7), NumberUtil.parseNumberHighEnd(bArr, i7, i3 + 8)));
+        }
+        return arrayList;
+    }
+
+    public HbModelPara parseHbModelPara(byte[] bArr) {
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 0, 1);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 1, 2);
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 2, 3);
+        int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 4, 6);
+        int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, 6, 8);
+        int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr, 8, 10);
+        int numberHighEnd7 = NumberUtil.parseNumberHighEnd(bArr, 10, 12);
+        HbModelPara hbModelPara = new HbModelPara();
+        hbModelPara.setVibrationLevel(numberHighEnd);
+        hbModelPara.setDaySwitch(numberHighEnd2 == 1);
+        hbModelPara.setNightSwitch(numberHighEnd3 == 1);
+        hbModelPara.setDayStartTime(numberHighEnd4);
+        hbModelPara.setNightStartTime(numberHighEnd5);
+        hbModelPara.setDayEndTime(numberHighEnd6);
+        hbModelPara.setNightEndTime(numberHighEnd7);
+        return hbModelPara;
+    }
+
+    public List<HbModelShockRecord> parseHbModelShockRecords(byte[] bArr) {
+        int length = bArr.length / 8;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 8;
+            int i4 = i3 + 4;
+            long numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            int i5 = i3 + 5;
+            int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i4, i5);
+            int i6 = i3 + 6;
+            int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i5, i6);
+            int i7 = i3 + 7;
+            int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, i6, i7);
+            int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, i7, i3 + 8);
+            HbModelShockRecord hbModelShockRecord = new HbModelShockRecord();
+            hbModelShockRecord.setDateTimes(numberHighEnd);
+            hbModelShockRecord.setShockCause(numberHighEnd2);
+            hbModelShockRecord.setBloodOxygenValue(numberHighEnd3);
+            hbModelShockRecord.setState(numberHighEnd4);
+            hbModelShockRecord.setVibrationIntensity(numberHighEnd5);
+            FissionLogUtils.d("wl", "鼾宝震动记录：" + hbModelShockRecord + ", 佩戴状态：" + numberHighEnd4 + "震动强度：" + numberHighEnd5);
+            if (numberHighEnd5 >= 0 && numberHighEnd5 < 7) {
+                arrayList.add(hbModelShockRecord);
+            }
+        }
+        return arrayList;
+    }
+
+    public void parseHead(byte[] bArr, ParseDataListener parseDataListener) {
+        this.totalLength = 0;
+        this.protocolVer = StringUtil.bytesToHexStrNotEmpty(bArr, 4, 6);
+        this.cmdId = StringUtil.bytesToHexStrNotEmpty(bArr, 6, 8);
+        if ("0100".equals(this.protocolVer)) {
+            this.totalLength = NumberUtil.byteToIntShort(bArr, 8, 10);
+        } else {
+            this.totalLength = NumberUtil.byteToInt(bArr, 8, 12);
+        }
+        this.index = 0;
+        this.cmdId = this.cmdId.toUpperCase();
+        FissionLogUtils.d("蓝牙接收大数据头帧，cmdId:" + this.cmdId + "协议版本：" + this.protocolVer + " -----totalLength:" + this.totalLength + "大数据头内容-----" + StringUtil.bytesToHexStr(bArr));
+        parseDataListener.receivingBigData(CMDHelper.resultId2CmdId(this.cmdId));
+        this.contentBytes = new byte[this.totalLength + 2];
+        String str = "无效指令";
+        if (BigDataResultCmdID.CMD_ID_MESSAGE_RECORD.equals(this.cmdId)) {
+            FissionLogUtils.d("wl", "APP消息通知推送成功");
+            parseDataListener.parseBigDataResult(BigDataCmdID.CMD_ID_APPS_MESS, null);
+        } else if (BigDataResultCmdID.RESULT_SET_PERSONAL_INFO.equals(this.cmdId) || BigDataResultCmdID.CMD_ID_SET_SEDENTARY_PARA.equals(this.cmdId) || BigDataResultCmdID.CMD_ID_SET_HRLEV_ALGO_PARA.equals(this.cmdId) || BigDataResultCmdID.CMD_ID_SET_DRINK_WATER_PARA.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_SET_DONT_DISTURB_PARA.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_SET_HR_CHECK_PARA.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_SET_LIFTWRIST_PARA.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_SET_TARGET_SET.equals(this.cmdId) || BigDataResultCmdID.CMD_ID_WEATHER_MESS.equals(this.cmdId) || BigDataResultCmdID.CMD_ID_CALL_DATA.equals(this.cmdId) || BigDataResultCmdID.CMD_ID_MUSIC.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_TIMING_INFO.equals(this.cmdId) || BigDataResultCmdID.RESULT_ID_WEATHER_DETAIL_MESS.equals(this.cmdId) || BigDataResultCmdID.RESULT_ID_LOCATION_INFORMATION.equals(this.cmdId) || BigDataResultCmdID.RESULT_ID_FEMALE_INFO.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_SET_HR_WARN_PARA.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_SET_QUICK_REPLY_DATA.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_CALL_CONTACT.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_GPS_LOCATION.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_SET_SN_CMEI.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_NOTES_REMINDERS.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_SET_FILE_LIST.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_SET_RINGTONE_SETTINGS.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_SET_DEVICE_AUTHORIZATION_CODE.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_SET_AFLASH_PAYID.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_SET_HANBAO_MODEL_PARA.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_MODE_OF_BLOOD_PRESSURE.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_MODE_OF_BLOOD_COMPONENT.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_MODE_OF_BLOOD_SUGAR.equals(this.cmdId)) {
+            FissionLogUtils.d("wl", parseCmd(this.cmdId, "设置成功"));
+            parseDataListener.parseBigDataResult(CMDHelper.resultId2CmdId(this.cmdId), null);
+        } else if (BigDataResultCmdID.RESULT_SET_CUS_DIAL.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_CUS_SPORT.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_ST_FLASH_ACCESS.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_ST_REMOTE_DIAL_DATA.equals(this.cmdId) || BigDataResultCmdID.RESULT_SET_CUS_DIAL_V2.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_ST_QLZ_DATA.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_ST_QLZ_MORE_SPORT_DATA.equals(this.cmdId) || BigDataResultCmdID.RESULT_CMD_ID_ST_AGPS_DATA.equals(this.cmdId)) {
+            if (bArr != null) {
+                byte[] bArr2 = {bArr[16], bArr[17]};
+                int iByte2int = StringUtil.byte2int(new byte[]{bArr[14], bArr[15]});
+                int iByte2int2 = StringUtil.byte2int(bArr2);
+                float f2 = (iByte2int2 / iByte2int) * 100.0f;
+                FissionLogUtils.d("wl", "获取百分比进度条", Integer.valueOf((int) f2), "totoal:" + iByte2int, "Progress:" + iByte2int2);
+                parseDataListener.parseBigDataResult(CMDHelper.resultId2CmdId(this.cmdId).toUpperCase(), Float.valueOf(f2));
+            } else {
+                parseDataListener.parseError(new Exception("数据返回null"));
+            }
+        } else if (BigDataResultCmdID.RESULT_CMD_ID_GET_FILE_LIST.equals(this.cmdId)) {
+            if (bArr != null) {
+                this.multimediaFileType = bArr[10] & 255;
+            }
+        } else {
+            if (this.cmdId.startsWith("d") || this.cmdId.startsWith("D")) {
+                parseDataListener.parseError(new Exception("参数错误"));
+                return;
+            }
+            if (this.cmdId.startsWith("9")) {
+                parseDataListener.parseError(new Exception("参数错误"));
+                return;
+            }
+            if (this.cmdId.equals("93f0")) {
+                parseDataListener.parseBigDataResult(CMDHelper.resultId2CmdId(this.cmdId), Float.valueOf(-1.0f));
+            } else if (this.cmdId.startsWith("6")) {
+                parseDataListener.parseError(new Exception("无效指令"));
+                return;
+            } else if (this.cmdId.startsWith("3")) {
+                parseDataListener.parseError(new Exception("执行失败"));
+                return;
+            } else if (this.cmdId.startsWith("1")) {
+                parseDataListener.parseError(new Exception(FissionConstant.EXCEPTION_CMD_CANCEL));
+                return;
+            }
+        }
+        if (this.totalLength == 0) {
+            if ("4000".equals(this.cmdId)) {
+                str = "数据无效（格式错误）";
+                FissionLogUtils.e("数据无效（格式错误）");
+            } else if ("5000".equals(this.cmdId)) {
+                str = "通信中（系统忙）";
+            } else if (!"6000".equals(this.cmdId)) {
+                if ("7000".equals(this.cmdId)) {
+                    str = "协议版本不符";
+                } else if ("8000".equals(this.cmdId)) {
+                    str = "数据正确";
+                } else if ("9000".equals(this.cmdId)) {
+                    str = "数据错误";
+                } else if ("A000".equalsIgnoreCase(this.cmdId)) {
+                    str = "接收超时";
+                } else if ("B000".equalsIgnoreCase(this.cmdId)) {
+                    str = "内存溢出";
+                } else if ("C000".equalsIgnoreCase(this.cmdId)) {
+                    str = "校验和错误";
+                } else if ("D000".equalsIgnoreCase(this.cmdId) || "d401".equalsIgnoreCase(this.cmdId)) {
+                    str = "参数错误";
+                } else if ("E000".equalsIgnoreCase(this.cmdId)) {
+                    str = "数据长度错误";
+                } else if ("3000".equals(this.cmdId)) {
+                    str = "执行错误";
+                } else {
+                    str = "2000".equals(this.cmdId) ? "空间满" : null;
+                }
+            }
+            if (str == null) {
+                parseDataListener.parseBigDataResult(CMDHelper.resultId2CmdId(this.cmdId), null);
+            } else {
+                FissionLogUtils.e("固件返回错误码：" + str);
+                parseDataListener.parseError(new Exception(parseCmd(this.cmdId, str)));
+            }
+        }
+    }
+
+    public List<HeartRateRecord> parseHeartRateRecord(byte[] bArr) {
+        int i2;
+        byte[] bArr2 = bArr;
+        int length = bArr2.length / 76;
+        ArrayList arrayList = new ArrayList();
+        int i3 = 0;
+        while (i3 < length) {
+            int i4 = i3 * 76;
+            int i5 = i4 + 4;
+            long numberHighEnd = NumberUtil.parseNumberHighEnd(bArr2, i4, i5);
+            int i6 = i4 + 8;
+            int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr2, i5, i6);
+            int i7 = i4 + 10;
+            long numberHighEnd3 = 60 * ((long) NumberUtil.parseNumberHighEnd(bArr2, i6, i7));
+            int i8 = i4 + 12;
+            int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr2, i7, i8);
+            int i9 = i4 + 14;
+            int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr2, i8, i9);
+            byte b2 = bArr2[i9];
+            ArrayList arrayList2 = new ArrayList();
+            ArrayList arrayList3 = new ArrayList();
+            long j2 = numberHighEnd;
+            int i10 = 0;
+            while (i10 < 60) {
+                if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime && (i2 = bArr2[i4 + 16 + i10] & 255) != 0 && i2 != 255) {
+                    arrayList3.add(Long.valueOf(j2));
+                    arrayList2.add(Integer.valueOf(i2));
+                }
+                j2 += numberHighEnd3;
+                i10++;
+                bArr2 = bArr;
+            }
+            arrayList.add(new HeartRateRecord(numberHighEnd, numberHighEnd2, numberHighEnd3, numberHighEnd4, numberHighEnd5, b2, arrayList2, arrayList3));
+            i3++;
+            bArr2 = bArr;
+        }
+        Collections.sort(arrayList, new f());
+        return arrayList;
+    }
+
+    public List<HoursReport> parseHoursReport(byte[] bArr) {
+        int length = bArr.length / 52;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 52;
+            HoursReport hoursReport = new HoursReport();
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                hoursReport.setTime(numberHighEnd);
+                int i5 = i3 + 8;
+                hoursReport.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+                int i6 = i3 + 12;
+                hoursReport.setStep(NumberUtil.parseNumberHighEnd(bArr, i5, i6));
+                int i7 = i3 + 16;
+                hoursReport.setDistance(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+                hoursReport.setCalorie(NumberUtil.parseNumberHighEnd(bArr, i7, i3 + 20));
+                arrayList.add(hoursReport);
+            }
+        }
+        Collections.sort(arrayList, new b());
+        return arrayList;
+    }
+
+    public HrDetectPara parseHrDetectPara(byte[] bArr) {
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 0, 2);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 2, 4);
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 4, 6);
+        boolean z = bArr[6] == 1;
+        HrDetectPara hrDetectPara = new HrDetectPara();
+        hrDetectPara.setStartTime(numberHighEnd);
+        hrDetectPara.setEndTime(numberHighEnd2);
+        hrDetectPara.setWeek(numberHighEnd3);
+        hrDetectPara.setOpen(z);
+        return hrDetectPara;
+    }
+
+    public HrRateLevel parseHrRateLevel(byte[] bArr) {
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 0, 1);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 1, 2);
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 2, 3);
+        int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 3, 4);
+        int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, 4, 5);
+        int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr, 5, 6);
+        HrRateLevel hrRateLevel = new HrRateLevel();
+        hrRateLevel.setOverMaxHr(numberHighEnd);
+        hrRateLevel.setModerate(numberHighEnd2);
+        hrRateLevel.setVigorous(numberHighEnd3);
+        hrRateLevel.setMaxHr(numberHighEnd4);
+        hrRateLevel.setHighestHr(numberHighEnd5);
+        hrRateLevel.setHrTimeLimit(numberHighEnd6);
+        return hrRateLevel;
+    }
+
+    public HrWarnPara parseHrWarnPara(byte[] bArr) {
+        HrWarnPara hrWarnPara = new HrWarnPara();
+        hrWarnPara.setMainSwitch(bArr[0] == 1);
+        hrWarnPara.setMaxHrWarn(NumberUtil.parseNumberHighEnd(bArr, 1, 2));
+        hrWarnPara.setMinHrWarn(NumberUtil.parseNumberHighEnd(bArr, 2, 3));
+        hrWarnPara.setLimitTime(NumberUtil.parseNumberHighEnd(bArr, 3, 4));
+        hrWarnPara.setStartTime(NumberUtil.parseNumberHighEnd(bArr, 4, 6));
+        hrWarnPara.setEndTime(NumberUtil.parseNumberHighEnd(bArr, 6, 8));
+        return hrWarnPara;
+    }
+
+    public List<HrpsDetailRecord> parseHrpsDetailRecord(byte[] bArr) {
+        int length = bArr.length / 76;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 76;
+            HrpsDetailRecord hrpsDetailRecord = new HrpsDetailRecord();
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            hrpsDetailRecord.setTime(numberHighEnd);
+            int i5 = i3 + 8;
+            hrpsDetailRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 10;
+            long numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i5, i6);
+            hrpsDetailRecord.setWeek(NumberUtil.parseNumberHighEnd(bArr, i5, i6));
+            int i7 = i3 + 12;
+            hrpsDetailRecord.setNumber(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+            int i8 = i3 + 14;
+            hrpsDetailRecord.setLength(NumberUtil.parseNumberHighEnd(bArr, i7, i8));
+            hrpsDetailRecord.setType(NumberUtil.parseNumberHighEnd(bArr, i8, i3 + 15));
+            ArrayList arrayList2 = new ArrayList();
+            for (int i9 = 0; i9 < hrpsDetailRecord.getNumber(); i9++) {
+                if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                    int i10 = i3 + 16 + (i9 * 2);
+                    HrpsDetailRecord.Detail detail = hrpsDetailRecord.new Detail();
+                    int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i10, i10 + 1);
+                    if (numberHighEnd3 != 255 && numberHighEnd3 != 0) {
+                        detail.setUtc(j2);
+                        detail.setHr(numberHighEnd3);
+                        arrayList2.add(detail);
+                    }
+                }
+                j2 += numberHighEnd2;
+            }
+            hrpsDetailRecord.setDetails(arrayList2);
+            arrayList.add(hrpsDetailRecord);
+        }
+        return arrayList;
+    }
+
+    public LiftWristPara parseLiftWristPara(byte[] bArr) {
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 0, 2);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 2, 4);
+        boolean z = bArr[4] == 1;
+        LiftWristPara liftWristPara = new LiftWristPara();
+        liftWristPara.setStartTime(numberHighEnd);
+        liftWristPara.setEnable(z);
+        liftWristPara.setEndTime(numberHighEnd2);
+        return liftWristPara;
+    }
+
+    public List<MentalStressRecord> parseMentalStressRecord(byte[] bArr) {
+        int length = bArr.length / 136;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 136;
+            MentalStressRecord mentalStressRecord = new MentalStressRecord();
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            mentalStressRecord.setTime(numberHighEnd);
+            int i5 = i3 + 8;
+            mentalStressRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 10;
+            long numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60;
+            mentalStressRecord.setWeek(NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60);
+            int i7 = i3 + 12;
+            mentalStressRecord.setNumber(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+            int i8 = i3 + 14;
+            mentalStressRecord.setLength(NumberUtil.parseNumberHighEnd(bArr, i7, i8));
+            mentalStressRecord.setType(NumberUtil.parseNumberHighEnd(bArr, i8, i3 + 15));
+            mentalStressRecord.getNumber();
+            ArrayList arrayList2 = new ArrayList();
+            for (int i9 = 0; i9 < mentalStressRecord.getNumber(); i9++) {
+                if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                    int i10 = i3 + 16 + (i9 * 2);
+                    MentalStressRecord.Detail detail = mentalStressRecord.new Detail();
+                    int i11 = i10 + 1;
+                    int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i10, i11);
+                    int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, i11, i10 + 2);
+                    if (numberHighEnd3 != 255 && numberHighEnd3 != 0 && numberHighEnd4 != 255) {
+                        detail.setUtc(j2);
+                        detail.setMentalStress(numberHighEnd3);
+                        detail.setMentalStressLevel(numberHighEnd4);
+                        arrayList2.add(detail);
+                    }
+                }
+                j2 += numberHighEnd2;
+            }
+            mentalStressRecord.setDetails(arrayList2);
+            arrayList.add(mentalStressRecord);
+        }
+        return arrayList;
+    }
+
+    public List<HandMeasureInfoBean> parseNewHandMeasureInfoBean(byte[] bArr) {
+        float f2;
+        float f3;
+        float f4;
+        float f5;
+        float floatLittleEndian;
+        int i2;
+        ArrayList arrayList = new ArrayList();
+        if (bArr.length >= 11) {
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 11, 12);
+            int i3 = numberHighEnd == 0 ? 16 : 40;
+            int length = bArr.length / i3;
+            for (int i4 = 0; i4 < length; i4++) {
+                int i5 = i4 * i3;
+                int i6 = i5 + 4;
+                int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i5, i6);
+                int i7 = i5 + 5;
+                int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, i6, i7);
+                int i8 = i5 + 6;
+                int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, i7, i8);
+                int i9 = i5 + 7;
+                int numberHighEnd5 = NumberUtil.parseNumberHighEnd(bArr, i8, i9);
+                int i10 = i5 + 8;
+                int numberHighEnd6 = NumberUtil.parseNumberHighEnd(bArr, i9, i10);
+                int i11 = i5 + 9;
+                int numberHighEnd7 = NumberUtil.parseNumberHighEnd(bArr, i10, i11);
+                int numberHighEnd8 = NumberUtil.parseNumberHighEnd(bArr, i11, i5 + 10);
+                if (numberHighEnd == 1) {
+                    int i12 = i5 + 20;
+                    float floatLittleEndian2 = NumberUtil.parseFloatLittleEndian(bArr, i5 + 16, i12);
+                    int i13 = i5 + 24;
+                    int numberHighEnd9 = NumberUtil.parseNumberHighEnd(bArr, i12, i13);
+                    int i14 = i5 + 28;
+                    float floatLittleEndian3 = NumberUtil.parseFloatLittleEndian(bArr, i13, i14);
+                    int i15 = i5 + 32;
+                    float floatLittleEndian4 = NumberUtil.parseFloatLittleEndian(bArr, i14, i15);
+                    int i16 = i5 + 36;
+                    float floatLittleEndian5 = NumberUtil.parseFloatLittleEndian(bArr, i15, i16);
+                    floatLittleEndian = NumberUtil.parseFloatLittleEndian(bArr, i16, i5 + 40);
+                    f2 = floatLittleEndian2;
+                    i2 = numberHighEnd9;
+                    f3 = floatLittleEndian3;
+                    f4 = floatLittleEndian4;
+                    f5 = floatLittleEndian5;
+                } else {
+                    f2 = 0.0f;
+                    f3 = 0.0f;
+                    f4 = 0.0f;
+                    f5 = 0.0f;
+                    floatLittleEndian = 0.0f;
+                    i2 = 0;
+                }
+                HandMeasureInfoBean handMeasureInfoBean = new HandMeasureInfoBean(numberHighEnd2, numberHighEnd3, numberHighEnd4, numberHighEnd5, numberHighEnd6, numberHighEnd7, numberHighEnd8, f2, i2, f3, f4, f5, floatLittleEndian);
+                arrayList.add(handMeasureInfoBean);
+                LogUtils.d(handMeasureInfoBean.toString());
+            }
+        }
+        return arrayList;
+    }
+
+    public List<NfcCardInfo> parseNfcCardInfoList(byte[] bArr) {
+        ArrayList arrayList = new ArrayList();
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 1, 2);
+        if (numberHighEnd > 0) {
+            int i2 = 0;
+            for (int i3 = 0; i3 != numberHighEnd; i3++) {
+                int i4 = bArr[i2 + 3] & 255;
+                int i5 = bArr[i2 + 4] & 255;
+                int i6 = i2 + 5;
+                int i7 = i6 + i5;
+                String strByteToHexString = StringUtil.byteToHexString(bArr, i6, i7);
+                int i8 = i2 + 7 + i5;
+                String strByteToHexString2 = StringUtil.byteToHexString(bArr, i7, i8);
+                String strByteToHexString3 = StringUtil.byteToHexString(bArr, i8, i2 + 8 + i5);
+                int i9 = i2 + 9 + i5;
+                int i10 = (bArr[i5 + 8 + i2] & 255) + i9;
+                String strByteToString = StringUtil.byteToString(bArr, i9, i10);
+                int i11 = bArr[i10] & 255;
+                i2 = i2 + (bArr[i2 + 2] & 255) + 1;
+                arrayList.add(new NfcCardInfo(i4, strByteToHexString, strByteToHexString2, strByteToHexString3, strByteToString, i11));
+            }
+        }
+        FissionLogUtils.d("wl", "-----parseNfcCardInfoList--------" + arrayList);
+        return arrayList;
+    }
+
+    public NfcCardInfo parseNfcCardInfoRawData(byte[] bArr) {
+        int i2 = bArr[2] & 255;
+        int i3 = bArr[3] & 255;
+        int i4 = i3 + 4;
+        String strByteToHexString = StringUtil.byteToHexString(bArr, 4, i4);
+        int i5 = i3 + 6;
+        String strByteToHexString2 = StringUtil.byteToHexString(bArr, i4, i5);
+        int i6 = i3 + 7;
+        String strByteToHexString3 = StringUtil.byteToHexString(bArr, i5, i6);
+        int length = bArr.length - 13;
+        byte[] bArr2 = new byte[length];
+        FissionLogUtils.d("wl", "NFC卡片扇区原始数据长度：" + length);
+        FissionLogUtils.d("wl", "原始数据：" + StringUtil.bytesToHexStr(bArr2));
+        System.arraycopy(bArr, i6, bArr2, 0, length);
+        NfcCardInfo nfcCardInfo = new NfcCardInfo(i2, strByteToHexString, strByteToHexString2, strByteToHexString3, "", 0);
+        nfcCardInfo.setData(bArr2);
+        FissionLogUtils.d("wl", "-----parseNfcCardInfoRawData--------" + nfcCardInfo);
+        return nfcCardInfo;
+    }
+
+    public String parseNfcDecryptionKeyData(byte[] bArr) {
+        String strByteToHexString = StringUtil.byteToHexString(bArr, 2, (bArr[1] & 255) + 2);
+        FissionLogUtils.d("wl", "-----parseNfcDecryptionKeyData--------" + strByteToHexString);
+        return strByteToHexString;
+    }
+
+    public int parseNfcErrorCode(byte[] bArr) {
+        if ((bArr[2] & 255) != 1 || this.mParseDataListener == null) {
+            return 0;
+        }
+        return bArr[3] & 255;
+    }
+
+    public List<NotesReminders> parseNotesReminders(byte[] bArr) {
+        int length = bArr.length / 160;
+        ArrayList arrayList = new ArrayList();
+        new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            NotesReminders notesReminders = new NotesReminders(1, 1, true, 1L, 1);
+            int i3 = i2 * 160;
+            int i4 = i3 + 4;
+            notesReminders.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i3, i4));
+            notesReminders.setIndex(bArr[i4] & 255);
+            int i5 = bArr[i3 + 5] & 255;
+            boolean z = true;
+            notesReminders.setAlarmActive(i5 == 1);
+            notesReminders.setIsvalied(i5);
+            notesReminders.setType(bArr[i3 + 6] & 255);
+            notesReminders.setOpen((bArr[i3 + 7] & 255) == 1);
+            notesReminders.setAlarmState(bArr[i3 + 8] & 255);
+            if ((bArr[i3 + 9] & 255) != 1) {
+                z = false;
+            }
+            notesReminders.setAlarmDelayAlert(z);
+            notesReminders.setWeekCode(bArr[i3 + 10] & 255);
+            int i6 = i3 + 14;
+            notesReminders.setShakeType(NumberUtil.parseNumberHighEnd(bArr, i3 + 12, i6));
+            int i7 = i3 + 16;
+            notesReminders.setYear(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+            notesReminders.setMonth(bArr[i7] & 255);
+            notesReminders.setDay(bArr[i3 + 17] & 255);
+            notesReminders.setHour(bArr[i3 + 18] & 255);
+            notesReminders.setMinute(bArr[i3 + 19] & 255);
+            notesReminders.setAlertCount(bArr[i3 + 20] & 255);
+            notesReminders.setAlertedCount(bArr[i3 + 21] & 255);
+            notesReminders.setAlertIntervalTime(bArr[i3 + 22] & 255);
+            byte b2 = bArr[i3 + 23];
+            byte b3 = bArr[i3 + 24];
+            byte b4 = bArr[i3 + 25];
+            int i8 = i3 + 40;
+            String strByteToString = StringUtil.byteToString(bArr, i3 + 28, i8);
+            int i9 = i3 + 72;
+            String strByteToString2 = StringUtil.byteToString(bArr, i8, i9);
+            int i10 = i3 + 136;
+            String strByteToString3 = StringUtil.byteToString(bArr, i9, i10);
+            int i11 = i3 + 140;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i10, i11);
+            int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i11, i3 + 144);
+            notesReminders.setTitle(strByteToString);
+            notesReminders.setAddress(strByteToString2);
+            notesReminders.setContent(strByteToString3);
+            notesReminders.setStartTimes(numberHighEnd);
+            notesReminders.setEndTimes(numberHighEnd2);
+            arrayList.add(notesReminders);
+        }
+        FissionLogUtils.d("wl", "获取便签记事提醒：" + arrayList.toString());
+        return arrayList;
+    }
+
+    public OfflineVoiceInfo parseOfflineVoiceInfo(byte[] bArr) {
+        OfflineVoiceInfo offlineVoiceInfo = new OfflineVoiceInfo();
+        offlineVoiceInfo.setSwitchState(NumberUtil.parseNumberHighEnd(bArr, 4, 5));
+        offlineVoiceInfo.setAuthState(NumberUtil.parseNumberHighEnd(bArr, 5, 6));
+        offlineVoiceInfo.setLang(StringUtil.byteToString(bArr, 8, 24));
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 24, 25);
+        int i2 = numberHighEnd + 25;
+        offlineVoiceInfo.setVersion(StringUtil.byteToString(bArr, 25, i2));
+        int i3 = numberHighEnd + 26;
+        offlineVoiceInfo.setWakeWordNum(NumberUtil.parseNumberHighEnd(bArr, i2, i3));
+        int i4 = numberHighEnd + 27;
+        offlineVoiceInfo.setWakeWord(StringUtil.byteToString(bArr, i4, numberHighEnd + 28 + NumberUtil.parseNumberHighEnd(bArr, i3, i4)));
+        FissionLogUtils.d("clx", "获取离线语音：" + offlineVoiceInfo);
+        return offlineVoiceInfo;
+    }
+
+    public List<QuickReply> parseQuickReply(byte[] bArr) {
+        int length = bArr.length / 100;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 100;
+            int i4 = bArr[i3] & 255;
+            int i5 = bArr[i3 + 1] & 255;
+            int i6 = i3 + 4;
+            arrayList.add(new QuickReply(i4, StringUtil.byteToString(bArr, i6, i5 + i6)));
+        }
+        return arrayList;
+    }
+
+    public void parseResultData(byte[] bArr, ParseDataListener parseDataListener) {
+        this.mParseDataListener = parseDataListener;
+        ArrayList arrayList = new ArrayList(StringUtil.bytesToArrayList(bArr));
+        if (((Integer) arrayList.get(0)).intValue() == 255 && ((Integer) arrayList.get(1)).intValue() == 255) {
+            parseHead(bArr, parseDataListener);
+            return;
+        }
+        addContent(bArr, parseDataListener);
+        this.lastReceiveTime = System.currentTimeMillis();
+        Runnable runnable = this.timeoutTasks.get(parseDataListener);
+        if (runnable != null) {
+            this.handler.removeCallbacks(runnable);
+        }
+        Runnable runnableCreateTimeoutRunnable = createTimeoutRunnable(parseDataListener);
+        this.timeoutTasks.put(parseDataListener, runnableCreateTimeoutRunnable);
+        this.handler.postDelayed(runnableCreateTimeoutRunnable, 2000L);
+    }
+
+    public List<RingtoneSetting> parseRingtoneSettings(byte[] bArr) {
+        ArrayList arrayList = new ArrayList();
+        int i2 = bArr[4] & 255;
+        if (i2 > 0) {
+            int i3 = 5;
+            for (int i4 = 0; i4 != i2; i4++) {
+                RingtoneSetting ringtoneSetting = new RingtoneSetting();
+                ringtoneSetting.setType(bArr[i3] & 255);
+                int i5 = bArr[i3 + 1] & 255;
+                int i6 = i3 + 2;
+                int i7 = i5 + i6;
+                ringtoneSetting.setName(StringUtil.byteToString(bArr, i6, i7));
+                arrayList.add(ringtoneSetting);
+                i3 = i7 + 1;
+            }
+        }
+        FissionLogUtils.d("wl", "获取铃声设定参数：" + arrayList.toString());
+        return arrayList;
+    }
+
+    public SleepRecord parseSleepRecord(byte[] bArr) {
+        SleepRecord sleepRecord = new SleepRecord();
+        sleepRecord.setUtcTime(NumberUtil.parseNumberHighEnd(bArr, 0, 4));
+        sleepRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, 4, 5));
+        sleepRecord.setNap(NumberUtil.parseNumberHighEnd(bArr, 5, 6) == 1);
+        sleepRecord.setNapStartPosition(NumberUtil.parseNumberHighEnd(bArr, 6, 7));
+        sleepRecord.setStartTime(NumberUtil.parseNumberHighEnd(bArr, 8, 12));
+        sleepRecord.setEndTime(NumberUtil.parseNumberHighEnd(bArr, 12, 16));
+        sleepRecord.setDeepTime(NumberUtil.parseNumberHighEnd(bArr, 16, 18));
+        sleepRecord.setLightTime(NumberUtil.parseNumberHighEnd(bArr, 18, 20));
+        byte[] bArr2 = new byte[1];
+        System.arraycopy(bArr, 23, bArr2, 0, 1);
+        sleepRecord.setNumber(bArr2[0]);
+        ArrayList arrayList = new ArrayList();
+        sleepRecord.getNumber();
+        for (int i2 = 0; i2 < sleepRecord.getNumber(); i2++) {
+            int i3 = i2 * 4;
+            int i4 = i3 + 24;
+            SleepRecord.Detail detail = sleepRecord.new Detail();
+            int napStartPosition = sleepRecord.getNapStartPosition();
+            if (!sleepRecord.isNap()) {
+                detail.setStatus(bArr[i4] & 255);
+            } else if (i2 > napStartPosition) {
+                detail.setStatus(4);
+            } else if (i2 == napStartPosition) {
+                detail.setStatus(5);
+            } else {
+                detail.setStatus(bArr[i4] & 255);
+            }
+            detail.setTime(NumberUtil.parseNumberHighEnd(bArr, i3 + 26, i3 + 28));
+            arrayList.add(detail);
+        }
+        sleepRecord.setDetails(arrayList);
+        return sleepRecord;
+    }
+
+    public List<SleepRecord> parseSleepRecords(byte[] bArr) {
+        ArrayList arrayList = new ArrayList();
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 4, 5);
+        int length = numberHighEnd == 0 ? bArr.length / 224 : bArr.length / 824;
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = numberHighEnd == 0 ? i2 * 224 : i2 * 824;
+            SleepRecord sleepRecord = new SleepRecord();
+            int i4 = i3 + 4;
+            sleepRecord.setUtcTime(NumberUtil.parseNumberHighEnd(bArr, i3, i4));
+            int i5 = i3 + 5;
+            sleepRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 6;
+            sleepRecord.setNap(NumberUtil.parseNumberHighEnd(bArr, i5, i6) == 1);
+            sleepRecord.setNapStartPosition(NumberUtil.parseNumberHighEnd(bArr, i6, i3 + 7));
+            int i7 = i3 + 12;
+            sleepRecord.setStartTime(NumberUtil.parseNumberHighEnd(bArr, i3 + 8, i7));
+            int i8 = i3 + 16;
+            sleepRecord.setEndTime(NumberUtil.parseNumberHighEnd(bArr, i7, i8));
+            int i9 = i3 + 18;
+            sleepRecord.setDeepTime(NumberUtil.parseNumberHighEnd(bArr, i8, i9));
+            int i10 = i3 + 20;
+            sleepRecord.setLightTime(NumberUtil.parseNumberHighEnd(bArr, i9, i10));
+            int i11 = i3 + 22;
+            sleepRecord.setEyeTime(NumberUtil.parseNumberHighEnd(bArr, i10, i11));
+            int i12 = i3 + 23;
+            sleepRecord.setRestingHeartRate(NumberUtil.parseNumberHighEnd(bArr, i11, i12));
+            int i13 = i3 + 24;
+            sleepRecord.setNumber(NumberUtil.parseNumberHighEnd(bArr, i12, i13));
+            ArrayList arrayList2 = new ArrayList();
+            for (int i14 = 0; i14 < sleepRecord.getNumber(); i14++) {
+                int i15 = (i14 * 4) + i13;
+                SleepRecord.Detail detail = sleepRecord.new Detail();
+                int napStartPosition = sleepRecord.getNapStartPosition();
+                if (!sleepRecord.isNap()) {
+                    detail.setStatus(bArr[i15] & 255);
+                } else if (napStartPosition == 0) {
+                    detail.setStatus(4);
+                } else if (i14 > napStartPosition) {
+                    if ((bArr[i15] & 255) != 0) {
+                        detail.setStatus(4);
+                    } else {
+                        detail.setStatus(6);
+                    }
+                } else if (i14 == napStartPosition && (bArr[i15] & 255) == 0) {
+                    detail.setStatus(5);
+                } else {
+                    detail.setStatus(bArr[i15] & 255);
+                }
+                detail.setTime(NumberUtil.parseNumberHighEnd(bArr, i15 + 2, i15 + 4));
+                arrayList2.add(detail);
+            }
+            sleepRecord.setDetails(arrayList2);
+            arrayList.add(sleepRecord);
+        }
+        Collections.sort(arrayList, new c());
+        return arrayList;
+    }
+
+    public List<SleepReport> parseSleepReport(byte[] bArr) {
+        int length = bArr.length / 32;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            int i3 = i2 * 32;
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            long j2 = numberHighEnd;
+            if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                SleepReport sleepReport = new SleepReport();
+                sleepReport.setTime(numberHighEnd);
+                sleepReport.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i3 + 5));
+                int i5 = i3 + 8;
+                sleepReport.setRestingHeartRate(NumberUtil.parseNumberHighEnd(bArr, i3 + 7, i5));
+                int i6 = i3 + 12;
+                sleepReport.setStartTime(NumberUtil.parseNumberHighEnd(bArr, i5, i6));
+                int i7 = i3 + 16;
+                sleepReport.setEndTime(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+                int i8 = i3 + 18;
+                sleepReport.setTotalTime(NumberUtil.parseNumberHighEnd(bArr, i7, i8));
+                int i9 = i3 + 20;
+                sleepReport.setTotalSoberTime(NumberUtil.parseNumberHighEnd(bArr, i8, i9));
+                int i10 = i3 + 22;
+                sleepReport.setTotalLightTime(NumberUtil.parseNumberHighEnd(bArr, i9, i10));
+                int i11 = i3 + 24;
+                sleepReport.setTotalDeepTime(NumberUtil.parseNumberHighEnd(bArr, i10, i11));
+                int i12 = i3 + 25;
+                sleepReport.setMaxBloodOxygen(NumberUtil.parseNumberHighEnd(bArr, i11, i12));
+                int i13 = i3 + 26;
+                sleepReport.setMinBloodOxygen(NumberUtil.parseNumberHighEnd(bArr, i12, i13));
+                int i14 = i3 + 27;
+                sleepReport.setMaxHR(NumberUtil.parseNumberHighEnd(bArr, i13, i14));
+                int i15 = i3 + 28;
+                sleepReport.setMinHR(NumberUtil.parseNumberHighEnd(bArr, i14, i15));
+                int i16 = i3 + 30;
+                sleepReport.setNapTime(NumberUtil.parseNumberHighEnd(bArr, i15, i16));
+                sleepReport.setEyeMovementTime(NumberUtil.parseNumberHighEnd(bArr, i16, i3 + 32));
+                arrayList.add(sleepReport);
+            }
+        }
+        return arrayList;
+    }
+
+    public List<Spo2Record> parseSpo2Record(byte[] bArr) {
+        byte[] bArr2 = bArr;
+        int length = bArr2.length / 136;
+        ArrayList arrayList = new ArrayList();
+        int i2 = 0;
+        while (i2 < length) {
+            int i3 = i2 * 136;
+            Spo2Record spo2Record = new Spo2Record();
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr2, i3, i4);
+            spo2Record.setTime(NumberUtil.parseNumberHighEnd(bArr2, i3, i4));
+            int i5 = i3 + 8;
+            spo2Record.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr2, i4, i5));
+            int i6 = i3 + 10;
+            int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr2, i5, i6) * 60;
+            long j2 = numberHighEnd;
+            spo2Record.setWeek(numberHighEnd2);
+            int i7 = i3 + 12;
+            spo2Record.setNumber(NumberUtil.parseNumberHighEnd(bArr2, i6, i7));
+            int i8 = i3 + 14;
+            spo2Record.setLength(NumberUtil.parseNumberHighEnd(bArr2, i7, i8));
+            int i9 = i3 + 15;
+            spo2Record.setType(NumberUtil.parseNumberHighEnd(bArr2, i8, i9));
+            int i10 = i3 + 16;
+            spo2Record.setKeepData(NumberUtil.parseNumberHighEnd(bArr2, i9, i10));
+            spo2Record.getNumber();
+            ArrayList arrayList2 = new ArrayList();
+            ArrayList arrayList3 = new ArrayList();
+            int i11 = 0;
+            while (i11 < spo2Record.getNumber()) {
+                if (j2 >= BigDataTaskUtil.startTime && j2 <= BigDataTaskUtil.endTime) {
+                    int i12 = (i11 * 2) + i10;
+                    int i13 = i12 + 1;
+                    int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr2, i12, i13);
+                    FissionLogUtils.d("wl", "血氧数据解析, utc:" + j2 + ",  spo2：" + numberHighEnd3 + ",  state:" + NumberUtil.parseNumberHighEnd(bArr2, i13, i12 + 2));
+                    if (numberHighEnd3 == 255) {
+                        FissionLogUtils.d("wl", "---异常数据111---spo2:" + numberHighEnd3 + ", utc:" + j2);
+                    } else if (numberHighEnd3 != 0) {
+                        arrayList2.add(Integer.valueOf(numberHighEnd3));
+                        arrayList3.add(Long.valueOf(j2));
+                    } else {
+                        FissionLogUtils.d("wl", "---异常数据222---spo2:" + numberHighEnd3 + ", utc:" + j2);
+                    }
+                }
+                j2 += (long) numberHighEnd2;
+                i11++;
+                bArr2 = bArr;
+            }
+            spo2Record.setSpList(arrayList2);
+            spo2Record.setUtc(arrayList3);
+            arrayList.add(spo2Record);
+            i2++;
+            bArr2 = bArr;
+        }
+        Collections.sort(arrayList, new g());
+        return arrayList;
+    }
+
+    public SportsTargetPara parseSportsTargetPara(byte[] bArr) {
+        boolean z = bArr[0] == 1;
+        boolean z2 = bArr[1] == 1;
+        boolean z3 = bArr[2] == 1;
+        boolean z4 = bArr[3] == 1;
+        int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, 8, 12);
+        int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, 12, 16);
+        int numberHighEnd3 = NumberUtil.parseNumberHighEnd(bArr, 16, 20);
+        int numberHighEnd4 = NumberUtil.parseNumberHighEnd(bArr, 20, 24);
+        SportsTargetPara sportsTargetPara = new SportsTargetPara();
+        sportsTargetPara.setStep(z);
+        sportsTargetPara.setCalorie(z2);
+        sportsTargetPara.setDistance(z3);
+        sportsTargetPara.setExercise(z4);
+        sportsTargetPara.setTargetStep(numberHighEnd);
+        sportsTargetPara.setTargetCalorie(numberHighEnd2);
+        sportsTargetPara.setTargetDistance(numberHighEnd3);
+        sportsTargetPara.setTargetExTime(numberHighEnd4);
+        return sportsTargetPara;
+    }
+
+    public List<StepsRecord> parseStepsRecord(byte[] bArr) {
+        int length = bArr.length / 256;
+        ArrayList arrayList = new ArrayList();
+        for (int i2 = 0; i2 < length; i2++) {
+            StepsRecord stepsRecord = new StepsRecord();
+            int i3 = i2 * 256;
+            int i4 = i3 + 4;
+            int numberHighEnd = NumberUtil.parseNumberHighEnd(bArr, i3, i4);
+            stepsRecord.setTime(numberHighEnd);
+            int i5 = i3 + 8;
+            stepsRecord.setBodyVersion(NumberUtil.parseNumberHighEnd(bArr, i4, i5));
+            int i6 = i3 + 10;
+            stepsRecord.setWeek(NumberUtil.parseNumberHighEnd(bArr, i5, i6) * 60);
+            long week = numberHighEnd;
+            int i7 = i3 + 12;
+            stepsRecord.setNumber(NumberUtil.parseNumberHighEnd(bArr, i6, i7));
+            int i8 = i3 + 14;
+            int numberHighEnd2 = NumberUtil.parseNumberHighEnd(bArr, i7, i8);
+            stepsRecord.setType(NumberUtil.parseNumberHighEnd(bArr, i8, i3 + 15));
+            ArrayList arrayList2 = new ArrayList();
+            ArrayList arrayList3 = new ArrayList();
+            for (int i9 = 0; i9 < stepsRecord.getNumber(); i9++) {
+                if (week >= BigDataTaskUtil.startTime && week <= BigDataTaskUtil.endTime && numberHighEnd2 != 65535 && stepsRecord.getNumber() > 0) {
+                    int i10 = i3 + 16 + (i9 * 4);
+                    arrayList2.add(Integer.valueOf(NumberUtil.parseNumberHighEnd(bArr, i10, i10 + 4)));
+                    arrayList3.add(Long.valueOf(week));
+                }
+                week += (long) stepsRecord.getWeek();
+            }
+            stepsRecord.setSteps(arrayList2);
+            stepsRecord.setUtcTime(arrayList3);
+            arrayList.add(stepsRecord);
+        }
+        return arrayList;
+    }
+
+    public void resetResultParse() {
+        Timer timer2 = timer;
+        if (timer2 != null) {
+            timer2.cancel();
+        }
+        this.index = 0;
+        this.contentBytes = null;
+        this.cmdId = "";
+        this.totalLength = 0;
+    }
+
+    public void saveCachedMeetingFiles(ParseDataListener parseDataListener) {
+        String str = this.cmdId;
+        if (str == null || !str.equals(BigDataResultCmdID.RESULT_CMD_GET_FILE_DATA_BY_OFFSET) || this.index == this.totalLength) {
+            return;
+        }
+        parseDataListener.parseBigDataResult(BigDataCmdID.CMD_ID_GET_FILE_DATA_BY_OFFSET, parseDownloadFileInfo(this.contentBytes));
+        FissionLogUtils.e("wl", "未收到会议文件数据，执行异常处理");
+    }
+
+    /* JADX WARN: Failed to restore switch over string. Please report as a decompilation issue */
+    private String parseCmd(String str, String str2) {
+        str.hashCode();
+        str.hashCode();
+        byte b2 = -1;
+        switch (str.hashCode()) {
+            case 1716922:
+                if (str.equals(BigDataResultCmdID.RESULT_GET_READ_HARDWARE)) {
+                    b2 = 0;
+                }
+                break;
+            case 1716952:
+                if (str.equals(BigDataResultCmdID.RESULT_GET_DAYS_REPORT)) {
+                    b2 = 1;
+                }
+                break;
+            case 1716953:
+                if (str.equals(BigDataResultCmdID.CMD_ID_HOURS_REPORT)) {
+                    b2 = 2;
+                }
+                break;
+            case 1716954:
+                if (str.equals(BigDataResultCmdID.CMD_ID_SLEEP_REPORT)) {
+                    b2 = 3;
+                }
+                break;
+            case 1716955:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_SLEEP_RECORD)) {
+                    b2 = 4;
+                }
+                break;
+            case 1716956:
+                if (str.equals(BigDataResultCmdID.RESULT_GET_EXERCISE_LIST)) {
+                    b2 = 5;
+                }
+                break;
+            case 1716957:
+                if (str.equals(BigDataResultCmdID.RESULT_GET_EXERCISE_REPORT)) {
+                    b2 = 6;
+                }
+                break;
+            case 1716959:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_CUR_SLEEP_RECORD)) {
+                    b2 = 7;
+                }
+                break;
+            case 1716960:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_HAND_MEASURE_INFO)) {
+                    b2 = 8;
+                }
+                break;
+            case 1716961:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_HAND_MEASURE_INFO_NEW)) {
+                    b2 = 9;
+                }
+                break;
+            case 1717169:
+                if (str.equals(BigDataResultCmdID.RESULT_GET_HEART_RATE_RECORD)) {
+                    b2 = 10;
+                }
+                break;
+            case 1717170:
+                if (str.equals(BigDataResultCmdID.CMD_ID_STEPS_RECORD)) {
+                    b2 = 11;
+                }
+                break;
+            case 1717171:
+                if (str.equals(BigDataResultCmdID.CMD_ID_SPO2_RECORD)) {
+                    b2 = 12;
+                }
+                break;
+            case 1717173:
+                if (str.equals(BigDataResultCmdID.CMD_ID_EXERCISE_DETAIL)) {
+                    b2 = 13;
+                }
+                break;
+            case 1717174:
+                if (str.equals(BigDataResultCmdID.CMD_ID_EXER_GPS_DETAIL)) {
+                    b2 = 14;
+                }
+                break;
+            case 1717175:
+                if (str.equals(BigDataResultCmdID.CMD_ID_EXER_HRPS_DETAIL)) {
+                    b2 = 15;
+                }
+                break;
+            case 1717176:
+                if (str.equals(BigDataResultCmdID.CMD_ID_MENTAL_STRESS_RECORD)) {
+                    b2 = 16;
+                }
+                break;
+            case 1717882:
+                if (str.equals(BigDataResultCmdID.RESULT_GET_PERSONAL_INFO)) {
+                    b2 = 17;
+                }
+                break;
+            case 1717883:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_TIMING_INFO)) {
+                    b2 = 18;
+                }
+                break;
+            case 1717885:
+                if (str.equals(BigDataResultCmdID.CMD_ID_SEDENTARY_PARA)) {
+                    b2 = 19;
+                }
+                break;
+            case 1717886:
+                if (str.equals(BigDataResultCmdID.CMD_ID_HRLEV_ALGO_PARA)) {
+                    b2 = 20;
+                }
+                break;
+            case 1717887:
+                if (str.equals(BigDataResultCmdID.CMD_ID_DRINK_WATER_PARA)) {
+                    b2 = 21;
+                }
+                break;
+            case 1717888:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_DONT_DISTURB_PARA)) {
+                    b2 = 22;
+                }
+                break;
+            case 1717889:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_HR_CHECK_PARA)) {
+                    b2 = 23;
+                }
+                break;
+            case 1717890:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_LIFTWRIST_PARA)) {
+                    b2 = 24;
+                }
+                break;
+            case 1717891:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_TARGET_SET)) {
+                    b2 = 25;
+                }
+                break;
+            case 1717900:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_GET_HR_WARN_PARA)) {
+                    b2 = 26;
+                }
+                break;
+            case 1718037:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_ID_GET_QUICK_REPLY_DATA)) {
+                    b2 = 27;
+                }
+                break;
+            case 1718409:
+                if (str.equals(BigDataResultCmdID.RESULT_SET_GPS_DATA)) {
+                    b2 = 28;
+                }
+                break;
+            case 1718843:
+                if (str.equals(BigDataResultCmdID.RESULT_SET_PERSONAL_INFO)) {
+                    b2 = 29;
+                }
+                break;
+            case 1718844:
+                if (str.equals(BigDataResultCmdID.RESULT_SET_TIMING_INFO)) {
+                    b2 = 30;
+                }
+                break;
+            case 1718845:
+                if (str.equals(BigDataResultCmdID.RESULT_SET_NOTES_REMINDERS)) {
+                    b2 = 31;
+                }
+                break;
+            case 1718846:
+                if (str.equals(BigDataResultCmdID.CMD_ID_SET_SEDENTARY_PARA)) {
+                    b2 = 32;
+                }
+                break;
+            case 1718847:
+                if (str.equals(BigDataResultCmdID.CMD_ID_SET_HRLEV_ALGO_PARA)) {
+                    b2 = 33;
+                }
+                break;
+            case 1718848:
+                if (str.equals(BigDataResultCmdID.CMD_ID_SET_DRINK_WATER_PARA)) {
+                    b2 = 34;
+                }
+                break;
+            case 1718849:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_SET_DONT_DISTURB_PARA)) {
+                    b2 = 35;
+                }
+                break;
+            case 1718850:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_SET_HR_CHECK_PARA)) {
+                    b2 = 36;
+                }
+                break;
+            case 1718851:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_SET_LIFTWRIST_PARA)) {
+                    b2 = 37;
+                }
+                break;
+            case 1718860:
+                if (str.equals(BigDataResultCmdID.RESULT_ID_FEMALE_INFO)) {
+                    b2 = 38;
+                }
+                break;
+            case 1718861:
+                if (str.equals(BigDataResultCmdID.RESULT_CMD_SET_HR_WARN_PARA)) {
+                    b2 = 39;
+                }
+                break;
+            case 1719805:
+                if (str.equals(BigDataResultCmdID.CMD_ID_MESSAGE_RECORD)) {
+                    b2 = 40;
+                }
+                break;
+            case 1719806:
+                if (str.equals(BigDataResultCmdID.CMD_ID_WEATHER_MESS)) {
+                    b2 = 41;
+                }
+                break;
+            case 1719807:
+                if (str.equals(BigDataResultCmdID.CMD_ID_CALL_DATA)) {
+                    b2 = 42;
+                }
+                break;
+            case 1719808:
+                if (str.equals(BigDataResultCmdID.CMD_ID_MUSIC)) {
+                    b2 = 43;
+                }
+                break;
+            case 1719809:
+                if (str.equals(BigDataResultCmdID.RESULT_ID_WEATHER_DETAIL_MESS)) {
+                    b2 = 44;
+                }
+                break;
+            case 1719810:
+                if (str.equals(BigDataResultCmdID.RESULT_ID_LOCATION_INFORMATION)) {
+                    b2 = com.htsmart.wristband2.a.a.a.C0;
+                }
+                break;
+        }
+        switch (b2) {
+            case 0:
+                return "当日活动测量:" + str2;
+            case 1:
+                return "每日活动统计:" + str2;
+            case 2:
+                return "整点活动统计" + str2;
+            case 3:
+                return "睡眠统计报告" + str2;
+            case 4:
+                return "睡眠历史记录" + str2;
+            case 5:
+                return "运动记录列表:" + str2;
+            case 6:
+                return "运动统计报告:" + str2;
+            case 7:
+                return "实时睡眠状态记录" + str2;
+            case 8:
+                return "手动测量记录:" + str2;
+            case 9:
+                return "新手动测量记录:" + str2;
+            case 10:
+                return "心率记录:" + str2;
+            case 11:
+                return "计步记录" + str2;
+            case 12:
+                return "血氧记录" + str2;
+            case 13:
+                return "运动详情记录" + str2;
+            case 14:
+                return "运动定位记录" + str2;
+            case 15:
+                return "运动高频心率记录" + str2;
+            case 16:
+                return "血压记录" + str2;
+            case 17:
+                return "用户个人信息:" + str2;
+            case 18:
+                return "闹铃信息" + str2;
+            case 19:
+                return "获取久坐判定参数" + str2;
+            case 20:
+                return "心率等级判定参数" + str2;
+            case 21:
+                return "喝水提醒参数" + str2;
+            case 22:
+                return "勿扰参数" + str2;
+            case 23:
+                return "心率检测参数" + str2;
+            case 24:
+                return "抬腕亮屏参数" + str2;
+            case 25:
+                return "运动目标参数" + str2;
+            case 26:
+                return "心率异常提醒参数" + str2;
+            case 27:
+                return "获取快捷回复，" + str2;
+            case 28:
+                return "GPS运动数据交流，" + str2;
+            case 29:
+                return "设置用户个人信息:" + str2;
+            case 30:
+                return "设置闹钟信息:" + str2;
+            case 31:
+                return "设置便签提醒信息:" + str2;
+            case 32:
+                return "设置久坐判定参数:" + str2;
+            case 33:
+                return "设置心率等级判定参数" + str2;
+            case 34:
+                return "设置喝水等级判定参数" + str2;
+            case 35:
+                return "接收勿扰设置结果的参数" + str2;
+            case 36:
+                return "设置心率等级参数" + str2;
+            case 37:
+                return "设置抬腕亮屏参数" + str2;
+            case 38:
+                return "设置女性生理周期，" + str2;
+            case 39:
+                return "心率异常提醒参数" + str2;
+            case 40:
+                return "推送消息" + str2;
+            case 41:
+                return "推送天气消息" + str2;
+            case 42:
+                return "手机来电消息 " + str2;
+            case 43:
+                return "推送当前歌曲信息 " + str2;
+            case 44:
+                return "天气详情信息" + str2;
+            case 45:
+                return "APP推送手机定位信息" + str2;
+            default:
+                return "";
+        }
+    }
+}
