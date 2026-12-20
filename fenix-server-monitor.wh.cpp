@@ -86,7 +86,7 @@ static int g_popupX = 0;
 static int g_popupY = 0;
 static int g_popupTargetY = 0;
 static int g_popupW = 430;
-static int g_popupH = 470;
+static int g_popupH = 500;
 static ID2D1Factory* g_d2d = nullptr;
 static IDWriteFactory* g_write = nullptr;
 static ID2D1HwndRenderTarget* g_pillRt = nullptr;
@@ -302,12 +302,12 @@ static void RenderPopup(HWND h) {
     Text(rt,L"IP-АДРЕС",26,174,150,12,8,MUTED(),true);
     Text(rt,L"ПОРТ",286,174,100,12,8,MUTED(),true);
     Text(rt,L"RCON-ПАРОЛЬ",26,226,180,12,8,MUTED(),true);
-    Text(rt,L"ПОСЛЕДНИЙ ОТВЕТ",16,296,220,15,9,FG(),true);
-    Round(rt,14,315,s.width-28,62,9,D2D1::ColorF(0,0,0,0.16f));
-    Round(rt,14,315,s.width-28,62,9,D2D1::ColorF(1,1,1,0.09f),false);
-    Text(rt,L"Ответ сервера появится после выполнения команды",26,326,s.width-52,16,9,MUTED());
-    Text(rt,L"RCON-КОНСОЛЬ",16,388,180,14,9,FG(),true);
-    Text(rt,L"Вводи команды Source RCON",16,444,300,14,8,MUTED());
+    Text(rt,L"ПОСЛЕДНИЙ ОТВЕТ",16,320,220,15,9,FG(),true);
+    Round(rt,14,339,s.width-28,62,9,D2D1::ColorF(0,0,0,0.16f));
+    Round(rt,14,339,s.width-28,62,9,D2D1::ColorF(1,1,1,0.09f),false);
+    Text(rt,L"Ответ сервера появится после выполнения команды",26,350,s.width-52,16,9,MUTED());
+    Text(rt,L"RCON-КОНСОЛЬ",16,414,180,14,9,FG(),true);
+    Text(rt,L"Вводи команды Source RCON",16,469,300,14,8,MUTED());
     rt->EndDraw();
 }
 static bool GetRectForClass(const wchar_t* cls,RECT& r) {
@@ -348,10 +348,10 @@ static void PlacePanel(bool expanded) {
         SetWindowPos(g_host,nullptr,26,190,250,29,SWP_NOZORDER);
         SetWindowPos(g_port,nullptr,286,190,118,29,SWP_NOZORDER);
         SetWindowPos(g_password,nullptr,26,242,378,29,SWP_NOZORDER);
-        SetWindowPos(g_test,nullptr,26,253,378,30,SWP_NOZORDER);
-        SetWindowPos(g_output,nullptr,26,315,378,62,SWP_NOZORDER);
-        SetWindowPos(g_command,nullptr,26,406,286,29,SWP_NOZORDER);
-        SetWindowPos(g_execute,nullptr,318,406,86,29,SWP_NOZORDER);
+        SetWindowPos(g_test,nullptr,26,280,378,30,SWP_NOZORDER);
+        SetWindowPos(g_output,nullptr,26,339,378,62,SWP_NOZORDER);
+        SetWindowPos(g_command,nullptr,26,432,286,29,SWP_NOZORDER);
+        SetWindowPos(g_execute,nullptr,318,432,86,29,SWP_NOZORDER);
         InvalidateRect(g_popup,nullptr,FALSE);
     } else {
         ShowWindow(g_host,SW_HIDE); ShowWindow(g_port,SW_HIDE); ShowWindow(g_password,SW_HIDE); ShowWindow(g_command,SW_HIDE); ShowWindow(g_output,SW_HIDE); ShowWindow(g_test,SW_HIDE); ShowWindow(g_execute,SW_HIDE);
