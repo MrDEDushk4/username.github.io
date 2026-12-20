@@ -88,12 +88,11 @@ static ID2D1Factory* g_d2d = nullptr;
 static IDWriteFactory* g_write = nullptr;
 static ID2D1HwndRenderTarget* g_pillRt = nullptr;
 static ID2D1HwndRenderTarget* g_popupRt = nullptr;
-static SetWindowCompositionAttribute_t g_setWca = nullptr;
-
 enum ACCENT_STATE { ACCENT_DISABLED=0, ACCENT_ENABLE_BLURBEHIND=3, ACCENT_ENABLE_ACRYLICBLURBEHIND=4 };
 struct ACCENT_POLICY { ACCENT_STATE AccentState; DWORD AccentFlags; DWORD GradientColor; DWORD AnimationId; };
 struct WINDOWCOMPOSITIONATTRIBDATA { DWORD Attrib; PVOID pvData; SIZE_T cbData; };
 using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(HWND, WINDOWCOMPOSITIONATTRIBDATA*);
+static SetWindowCompositionAttribute_t g_setWca = nullptr;
 
 #ifndef DWMWA_WINDOW_CORNER_PREFERENCE
 #define DWMWA_WINDOW_CORNER_PREFERENCE 33
