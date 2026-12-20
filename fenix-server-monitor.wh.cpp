@@ -352,7 +352,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lP
         return 0;
     }
     case WM_CLOSE:
-        ShowWindow(hwnd, SW_HIDE);
+        SetExpanded(false);
         return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
