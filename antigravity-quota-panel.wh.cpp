@@ -28,6 +28,7 @@
 // ==/WindhawkModReadme==
 
 #include <windows.h>
+#include <algorithm>
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <d2d1.h>
