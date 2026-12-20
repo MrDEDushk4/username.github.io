@@ -16,6 +16,7 @@
 #include <dwrite.h>
 
 #include <algorithm>
+#include <cctype>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
