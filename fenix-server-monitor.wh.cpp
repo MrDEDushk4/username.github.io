@@ -313,15 +313,19 @@ static void PlacePanel(bool expanded) {
     int y=hasTaskbar?taskbar.top+(taskbar.bottom-taskbar.top-pillH)/2:work.bottom-pillH-8;
     if(GetRectForClass(kQuotaClass,quota)) { x=quota.left-pillW-7; y=quota.top+(quota.bottom-quota.top-pillH)/2; }
     else if(GetRectForClass(kMediaClass,media)) { x=media.left-pillW-7; y=media.top+(media.bottom-media.top-pillH)/2; }
-    x=std::max(work.left+4,std::min(x,work.right-pillW-4));
-    if(!hasTaskbar) y=std::max(work.top+4,std::min(y,work.bottom-pillH-4));
+    const int minX=static_cast<int>(work.left)+4;
+    const int maxX=static_cast<int>(work.right)-pillW-4;
+    const int minY=static_cast<int>(work.top)+4;
+    const int maxY=static_cast<int>(work.bottom)-pillH-4;
+    x=std::max(minX,std::min(x,maxX));
+    if(!hasTaskbar) y=std::max(minY,std::min(y,maxY));
     SetWindowPos(g_pill,HWND_TOPMOST,x,y,pillW,pillH,SWP_NOACTIVATE|SWP_SHOWWINDOW);
     if(expanded) {
         int px=x-274; int py=y-g_popupH-8;
-        if(px<work.left+4)px=std::min(work.right-g_popupW-4,x);
-        if(py<work.top+4)py=y+pillH+8;
-        if(px+g_popupW>work.right-4)px=work.right-g_popupW-4;
-        if(py+g_popupH>work.bottom-4)py=work.bottom-g_popupH-4;
+        if(px<static_cast<int>(work.left)+4)px=std::min(static_cast<int>(work.right)-g_popupW-4,x);
+        if(py<static_cast<int>(work.top)+4)py=y+pillH+8;
+        if(px+g_popupW>static_cast<int>(work.right)-4)px=static_cast<int>(work.right)-g_popupW-4;
+        if(py+g_popupH>static_cast<int>(work.bottom)-4)py=static_cast<int>(work.bottom)-g_popupH-4;
         g_popupX=px; g_popupTargetY=py; g_popupY=py+12;
         SetWindowPos(g_popup,HWND_TOPMOST,px,g_popupY,g_popupW,g_popupH,SWP_NOACTIVATE|SWP_SHOWWINDOW);
         ApplyAcrylic(g_popup); g_animStep=0; SetTimer(g_popup,TIMER_ANIMATION,15,nullptr);
