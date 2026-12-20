@@ -289,11 +289,15 @@ static bool GetRectForClass(const wchar_t* cls,RECT& r) {
 static void PlacePanel(bool expanded) {
     if(!g_pill)return;
     RECT work{}; SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
-    RECT quota{},media{}; int pillW=156,pillH=32;
-    int x=work.right-pillW-18,y=work.bottom-pillH-8;
+    RECT quota{},media{},taskbar{}; int pillW=156,pillH=32;
+    HWND taskbarHwnd=FindWindowW(L"Shell_TrayWnd",nullptr);
+    bool hasTaskbar=taskbarHwnd&&GetWindowRect(taskbarHwnd,&taskbar);
+    int x=hasTaskbar?taskbar.right-pillW-24:work.right-pillW-18;
+    int y=hasTaskbar?taskbar.top+(taskbar.bottom-taskbar.top-pillH)/2:work.bottom-pillH-8;
     if(GetRectForClass(kQuotaClass,quota)) { x=quota.left-pillW-7; y=quota.top+(quota.bottom-quota.top-pillH)/2; }
     else if(GetRectForClass(kMediaClass,media)) { x=media.left-pillW-7; y=media.top+(media.bottom-media.top-pillH)/2; }
-    x=std::max(work.left+4,std::min(x,work.right-pillW-4)); y=std::max(work.top+4,std::min(y,work.bottom-pillH-4));
+    x=std::max(work.left+4,std::min(x,work.right-pillW-4));
+    if(!hasTaskbar) y=std::max(work.top+4,std::min(y,work.bottom-pillH-4));
     SetWindowPos(g_pill,HWND_TOPMOST,x,y,pillW,pillH,SWP_NOACTIVATE|SWP_SHOWWINDOW);
     if(expanded) {
         int px=x-274; int py=y-g_popupH-8;
