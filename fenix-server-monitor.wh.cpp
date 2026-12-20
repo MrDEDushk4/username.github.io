@@ -8,9 +8,9 @@
 // @compilerOptions -luser32 -lgdi32 -lws2_32 -ldwmapi
 // ==/WindhawkMod==
 
-#include <windows.h>
 #include <winsock2.h>
 #include <ws2tcpip.h>
+#include <windows.h>
 #include <dwmapi.h>
 
 #include <string>
