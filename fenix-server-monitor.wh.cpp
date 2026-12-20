@@ -41,6 +41,9 @@ static constexpr int ID_HOST = 1001;
 static constexpr int ID_PORT = 1002;
 static constexpr int ID_PASSWORD = 1003;
 static constexpr int ID_COMMAND = 1004;
+static constexpr int ID_OUTPUT = 1005;
+static constexpr int ID_TEST = 1006;
+static constexpr int ID_EXECUTE = 1007;
 
 struct RconResult {
     bool success = false;
@@ -63,6 +66,10 @@ static HWND g_host = nullptr;
 static HWND g_port = nullptr;
 static HWND g_password = nullptr;
 static HWND g_command = nullptr;
+static HWND g_output = nullptr;
+static HWND g_test = nullptr;
+static HWND g_execute = nullptr;
+static HWND g_controller = nullptr;
 static HANDLE g_uiThread = nullptr;
 static std::atomic<bool> g_stopping{false};
 static bool g_expanded = false;
@@ -73,7 +80,7 @@ static int g_popupX = 0;
 static int g_popupY = 0;
 static int g_popupTargetY = 0;
 static int g_popupW = 430;
-static int g_popupH = 390;
+static int g_popupH = 450;
 static ID2D1Factory* g_d2d = nullptr;
 static IDWriteFactory* g_write = nullptr;
 static ID2D1HwndRenderTarget* g_pillRt = nullptr;
@@ -259,7 +266,7 @@ static void RenderPopup(HWND h) {
     Round(rt,14,14,4,20,2,D2D1::ColorF(0.86f,0.13f,0.11f,a));
     Text(rt,L"FENIX ROLEPLAY",27,11,220,18,10,MUTED());
     Text(rt,L"Монитор сервера",27,28,260,25,17,FG(),true);
-    Text(rt,g_busy?L"ПОДКЛЮЧЕНИЕ":g_expanded?(L"● "+std::wstring(g_busy?L"BUSY":L"RCON")).c_str():L"● RCON",s.width-115,20,98,18,9,g_busy?D2D1::ColorF(1,0.72f,0.25f,1):g_expanded?D2D1::ColorF(0.3f,0.82f,0.48f,1):MUTED(),true);
+    Text(rt,g_busy?L"● BUSY":L"● RCON",s.width-115,20,98,18,9,g_busy?D2D1::ColorF(1,0.72f,0.25f,1):D2D1::ColorF(0.3f,0.82f,0.48f,1),true);
     Round(rt,14,62,s.width-28,58,7,SURFACE());
     Text(rt,L"СЕРВЕР",26,72,100,14,8,MUTED(),true);
     Text(rt,L"212.22.85.14 : 27000",26,89,220,19,12,FG(),true);
@@ -267,12 +274,15 @@ static void RenderPopup(HWND h) {
     Text(rt,L"RCON-ПОДКЛЮЧЕНИЕ",16,136,220,15,9,MUTED(),true);
     Round(rt,14,158,s.width-28,42,6,SURFACE());
     Text(rt,g_busy?L"Выполняется запрос...":L"IP, порт и пароль задаются ниже",26,171,s.width-52,16,10,FG());
-    Text(rt,L"ПОСЛЕДНИЙ ОТВЕТ",16,214,220,15,9,MUTED(),true);
-    Round(rt,14,235,s.width-28,72,6,SURFACE());
-    // The edit child overlays this region to provide selectable console output.
-    Text(rt,L"Команды выполняются через Source RCON",26,246,s.width-52,16,10,MUTED());
-    Text(rt,L"RCON-консоль",16,316,180,16,9,MUTED(),true);
-    Text(rt,L"Команда отправляется от имени сервера",16,365,300,14,8,MUTED());
+    Text(rt,L"ПАРАМЕТРЫ RCON",16,132,220,15,9,MUTED(),true);
+    Text(rt,L"IP-АДРЕС",26,145,150,12,8,MUTED());
+    Text(rt,L"ПОРТ",286,145,100,12,8,MUTED());
+    Text(rt,L"RCON-ПАРОЛЬ",26,180,180,12,8,MUTED());
+    Text(rt,L"ПОСЛЕДНИЙ ОТВЕТ",16,250,220,15,9,MUTED(),true);
+    Round(rt,14,270,s.width-28,68,6,SURFACE());
+    Text(rt,L"Ответ сервера появится здесь",26,280,s.width-52,16,10,MUTED());
+    Text(rt,L"RCON-КОНСОЛЬ",16,348,180,14,9,MUTED(),true);
+    Text(rt,L"Команда выполняется от имени сервера",16,425,300,14,8,MUTED());
     rt->EndDraw();
 }
 static bool GetRectForClass(const wchar_t* cls,RECT& r) {
@@ -297,14 +307,17 @@ static void PlacePanel(bool expanded) {
         SetWindowPos(g_popup,HWND_TOPMOST,px,g_popupY,g_popupW,g_popupH,SWP_NOACTIVATE|SWP_SHOWWINDOW);
         ApplyAcrylic(g_popup); g_animStep=0; SetTimer(g_popup,TIMER_ANIMATION,15,nullptr);
         ShowWindow(g_host,SW_SHOW); ShowWindow(g_port,SW_SHOW); ShowWindow(g_password,SW_SHOW);
-        ShowWindow(g_command,SW_SHOW);
-        SetWindowPos(g_host,nullptr,26,126,250,27,SWP_NOZORDER);
-        SetWindowPos(g_port,nullptr,286,126,118,27,SWP_NOZORDER);
-        SetWindowPos(g_password,nullptr,26,184,378,27,SWP_NOZORDER);
-        SetWindowPos(g_command,nullptr,26,337,378,27,SWP_NOZORDER);
+        ShowWindow(g_command,SW_SHOW); ShowWindow(g_output,SW_SHOW); ShowWindow(g_test,SW_SHOW); ShowWindow(g_execute,SW_SHOW);
+        SetWindowPos(g_host,nullptr,26,158,250,25,SWP_NOZORDER);
+        SetWindowPos(g_port,nullptr,286,158,118,25,SWP_NOZORDER);
+        SetWindowPos(g_password,nullptr,26,193,378,25,SWP_NOZORDER);
+        SetWindowPos(g_test,nullptr,26,222,378,25,SWP_NOZORDER);
+        SetWindowPos(g_output,nullptr,26,272,378,62,SWP_NOZORDER);
+        SetWindowPos(g_command,nullptr,26,365,286,26,SWP_NOZORDER);
+        SetWindowPos(g_execute,nullptr,318,365,86,26,SWP_NOZORDER);
         InvalidateRect(g_popup,nullptr,FALSE);
     } else {
-        ShowWindow(g_host,SW_HIDE); ShowWindow(g_port,SW_HIDE); ShowWindow(g_password,SW_HIDE); ShowWindow(g_command,SW_HIDE);
+        ShowWindow(g_host,SW_HIDE); ShowWindow(g_port,SW_HIDE); ShowWindow(g_password,SW_HIDE); ShowWindow(g_command,SW_HIDE); ShowWindow(g_output,SW_HIDE); ShowWindow(g_test,SW_HIDE); ShowWindow(g_execute,SW_HIDE);
         if(g_popup)ShowWindow(g_popup,SW_HIDE);
     }
     InvalidateRect(g_pill,nullptr,FALSE);
@@ -315,9 +328,10 @@ static void SubmitCommand(HWND hwnd) {
     GetWindowTextW(g_host,host,256); GetWindowTextW(g_port,port,32);
     GetWindowTextW(g_password,pass,512); GetWindowTextW(g_command,cmd,1024);
     if(!cmd[0])wcscpy_s(cmd,L"status");
-    g_busy=true; InvalidateRect(g_pill,nullptr,FALSE); InvalidateRect(g_popup,nullptr,FALSE);
+    g_busy=true; EnableWindow(g_test,FALSE); EnableWindow(g_execute,FALSE); InvalidateRect(g_pill,nullptr,FALSE); InvalidateRect(g_popup,nullptr,FALSE);
     std::wstring h=host,p=port,pw=pass,c=cmd; SecureZeroMemory(pass,sizeof(pass));
     SetWindowTextW(g_command,L"");
+    SetWindowTextW(g_output,L"Выполняется запрос к серверу...");
     std::thread([hwnd,h,p,pw,c]() mutable {
         RconResult r=RunRcon(h,p,pw,c);
         if(!pw.empty())SecureZeroMemory(pw.data(),pw.size()*sizeof(wchar_t));
@@ -349,12 +363,19 @@ static LRESULT CALLBACK PopupProc(HWND h,UINT m,WPARAM w,LPARAM l) {
             InvalidateRect(h,nullptr,FALSE); if(g_animStep>=10)KillTimer(h,TIMER_ANIMATION); return 0;
         } break;
     case WM_COMMAND:
-        if(HIWORD(w)==EN_KILLFOCUS){} 
+        if(LOWORD(w)==ID_TEST || LOWORD(w)==ID_EXECUTE) { SubmitCommand(g_controller); return 0; }
         break;
-    case WM_LBUTTONUP: {
-        POINT p{GET_X_LPARAM(l),GET_Y_LPARAM(l)};
-        if(p.y<48&&p.x> s?0:0){} 
-        break;
+    
+    case WM_CREATE: {
+        g_host=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"212.22.85.14",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_HOST,nullptr,nullptr);
+        g_port=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"27000",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PORT,nullptr,nullptr);
+        g_password=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"",WS_CHILD|ES_PASSWORD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PASSWORD,nullptr,nullptr);
+        g_test=CreateWindowW(L"BUTTON",L"Проверить подключение",WS_CHILD|BS_PUSHBUTTON,0,0,0,0,h,(HMENU)ID_TEST,nullptr,nullptr);
+        g_output=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"Ожидание ответа сервера.",WS_CHILD|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL|WS_VSCROLL,0,0,0,0,h,(HMENU)ID_OUTPUT,nullptr,nullptr);
+        g_command=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"status",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_COMMAND,nullptr,nullptr);
+        g_execute=CreateWindowW(L"BUTTON",L"Выполнить",WS_CHILD|BS_PUSHBUTTON,0,0,0,0,h,(HMENU)ID_EXECUTE,nullptr,nullptr);
+        SendMessageW(g_host,EM_SETLIMITTEXT,255,0); SendMessageW(g_password,EM_SETLIMITTEXT,511,0); SendMessageW(g_command,EM_SETLIMITTEXT,1023,0);
+        return 0;
     }
     case WM_DESTROY: if(g_popupRt){g_popupRt->Release();g_popupRt=nullptr;} return 0;
     }
@@ -362,22 +383,13 @@ static LRESULT CALLBACK PopupProc(HWND h,UINT m,WPARAM w,LPARAM l) {
 }
 static LRESULT CALLBACK MainProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     switch(m) {
-    case WM_CREATE: {
-        g_host=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"212.22.85.14",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_HOST,nullptr,nullptr);
-        g_port=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"27000",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PORT,nullptr,nullptr);
-        g_password=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"",WS_CHILD|ES_PASSWORD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PASSWORD,nullptr,nullptr);
-        g_command=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"status",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_COMMAND,nullptr,nullptr);
-        SendMessageW(g_host,EM_SETLIMITTEXT,255,0); SendMessageW(g_password,EM_SETLIMITTEXT,511,0); SendMessageW(g_command,EM_SETLIMITTEXT,1023,0);
-        PlacePanel(false); SetTimer(g_pill,TIMER_POSITION,1500,nullptr); return 0;
-    }
+    case WM_CREATE: return 0;
     case WM_COMMAND:
-        if(LOWORD(w)==ID_COMMAND&&HIWORD(w)==EN身_RETURN) { SubmitCommand(h); return 0; }
+        if(LOWORD(w)==ID_TEST || LOWORD(w)==ID_EXECUTE) { SubmitCommand(g_controller); return 0; }
         break;
     case WM_RCON_RESULT: {
-        auto* r=(RconResult*)l; if(r){g_busy=false; SetWindowTextW(g_command,L""); 
-            // Show the returned text in a read-only status popup region through a message box-free native edit.
-            SetWindowTextW(g_command,r->message.c_str());
-            if(!r->success)SetWindowTextW(g_command,r->message.c_str());
+        auto* r=(RconResult*)l; if(r){g_busy=false; EnableWindow(g_test,TRUE); EnableWindow(g_execute,TRUE); SetWindowTextW(g_output,r->message.c_str());
+            SetWindowTextW(g_command,L"");
             InvalidateRect(g_popup,nullptr,FALSE); InvalidateRect(g_pill,nullptr,FALSE); delete r;
         } return 0;
     }
@@ -392,11 +404,11 @@ static DWORD WINAPI UiThread(void*) {
     WNDCLASSEXW c{};c.cbSize=sizeof(c);c.lpfnWndProc=MainProc;c.hInstance=a.hInstance;c.lpszClassName=L"WH_FenixRconController";RegisterClassExW(&c);
     g_pill=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_NOACTIVATE,kPillClass,L"",WS_POPUP,0,0,156,32,nullptr,nullptr,a.hInstance,nullptr);
     g_popup=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,kPopupClass,L"",WS_POPUP,0,0,g_popupW,g_popupH,nullptr,nullptr,a.hInstance,nullptr);
-    HWND controller=CreateWindowExW(0,L"WH_FenixRconController",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,a.hInstance,nullptr);
-    if(g_pill&&g_popup&&controller) {
+     g_controller=CreateWindowExW(0,L"WH_FenixRconController",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,a.hInstance,nullptr);
+    if(g_pill&&g_popup&&g_controller) {
         ShowWindow(g_pill,SW_SHOWNOACTIVATE); ApplyAcrylic(g_pill); UpdateWindow(g_pill);
         MSG msg{}; while(!g_stopping.load()&&GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
-        if(IsWindow(controller))DestroyWindow(controller);
+        if(IsWindow(g_controller))DestroyWindow(g_controller);
     }
     if(g_pill&&IsWindow(g_pill))DestroyWindow(g_pill);
     if(g_popup&&IsWindow(g_popup))DestroyWindow(g_popup);
