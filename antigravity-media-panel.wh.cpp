@@ -222,6 +222,7 @@ static int g_popupX = 0;
 static int g_popupTargetY = 0;
 static int g_popupStartY = 0;
 static int g_popupAnimStep = 0;
+static void StartPopupClose(HWND hwnd);
 static float g_popupContentAlpha = 1.0f;
 static bool g_popupClosing = false;
 static int g_popupHover = 0; // 0=none, 1=shuffle, 2=prev, 3=play, 4=next, 5=repeat, 6=nextCard, 7=mute
