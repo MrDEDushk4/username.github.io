@@ -21,6 +21,8 @@
 #include <sstream>
 
 static const wchar_t* kClassName = L"FenixServerMonitorWindow";
+static const wchar_t* kMediaPillClass = L"WH_AntigravityMediaPill";
+static const wchar_t* kQuotaPillClass = L"WH_AntigravityQuotaPill";
 static constexpr UINT WM_RCON_RESULT = WM_APP + 71;
 static constexpr int ID_TOGGLE = 1001;
 static constexpr int ID_HOST = 1002;
@@ -248,16 +250,39 @@ static RconResult TestRcon(const std::wstring& host, const std::wstring& portTex
     return result;
 }
 
+static bool GetWindowRectByClass(const wchar_t* className, RECT& rect) {
+    HWND h = FindWindowW(className, nullptr);
+    if (!h || !IsWindowVisible(h)) return false;
+    return GetWindowRect(h, &rect) != FALSE;
+}
+
 static void SetExpanded(bool expanded) {
     g_expanded = expanded;
     if (!g_window) return;
 
+    // Position relative to the actual taskbar and existing Antigravity panels.
+    // Prefer a free slot immediately to the left of Quota, then Media.
     RECT work{};
     SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
     int width = expanded ? 440 : 230;
     int height = expanded ? 350 : 38;
     int x = work.right - width - 18;
     int y = work.bottom - height - 12;
+
+    RECT quotaRect{}, mediaRect{};
+    if (GetWindowRectByClass(kQuotaPillClass, quotaRect)) {
+        x = quotaRect.left - width - 8;
+        y = quotaRect.bottom - height;
+    } else if (GetWindowRectByClass(kMediaPillClass, mediaRect)) {
+        x = mediaRect.left - width - 8;
+        y = mediaRect.bottom - height;
+    }
+
+    // Keep the panel inside the current work area on any monitor/resolution.
+    if (x < work.left + 4) x = work.left + 4;
+    if (x + width > work.right - 4) x = work.right - width - 4;
+    if (y < work.top + 4) y = work.top + 4;
+    if (y + height > work.bottom - 4) y = work.bottom - height - 4;
 
     SetWindowPos(g_window, HWND_TOPMOST, x, y, width, height,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
