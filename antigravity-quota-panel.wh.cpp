@@ -143,6 +143,7 @@ static int g_popupX = 0;
 static int g_popupW = 308;
 static int g_popupH = 160;
 static int g_popupAnimStep = 0;
+static void StartPopupClose(HWND hwnd);
 static float g_popupContentAlpha = 1.0f;
 static bool g_popupClosing = false;
 static ULONGLONG g_popupClosedTick = 0;
@@ -1043,7 +1044,7 @@ static void RepositionPillOnUI(bool force = false) {
 static void StartPopupClose(HWND hwnd) {
     if (!hwnd || !IsWindow(hwnd) || g_popupClosing) return;
     g_popupClosing = true;
-    g_popupAnimStep = static_cast<int>(std::round(std::clamp(g_popupContentAlpha, 0.0f, 1.0f) * 9.0f));
+    g_popupAnimStep = static_cast<int>(std::round(std::max(0.0f, std::min(g_popupContentAlpha, 1.0f)) * 9.0f));
     SetTimer(hwnd, TIMER_POPUP_ANIM, 15, nullptr);
 }
 
@@ -1078,7 +1079,7 @@ static LRESULT CALLBACK PopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
             if (wParam == TIMER_POPUP_ANIM) {
                 if (g_popupClosing) { if (g_popupAnimStep > 0) --g_popupAnimStep; }
                 else if (g_popupAnimStep < 9) ++g_popupAnimStep;
-                float t = std::clamp(static_cast<float>(g_popupAnimStep) / 9.0f, 0.0f, 1.0f);
+                float t = std::max(0.0f, std::min(static_cast<float>(g_popupAnimStep) / 9.0f, 1.0f));
                 float eased = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
                 g_popupContentAlpha = eased;
                 int ny = g_popupStartY + static_cast<int>(std::round((g_popupTargetY - g_popupStartY) * eased));
