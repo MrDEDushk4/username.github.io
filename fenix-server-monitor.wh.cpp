@@ -289,19 +289,25 @@ static void RenderPopup(HWND h) {
     Text(rt,L"Монитор сервера",27,28,260,25,17,FG(),true);
     Text(rt,g_busy?L"● ВЫПОЛНЕНИЕ":(g_online?L"● ПОДКЛЮЧЕНО":L"● НЕ ПОДКЛЮЧЕНО"),s.width-145,20,130,18,8,
          g_busy?D2D1::ColorF(1,0.72f,0.25f,1):(g_online?D2D1::ColorF(0.3f,0.82f,0.48f,1):D2D1::ColorF(0.86f,0.30f,0.26f,1)),true);
-    Round(rt,14,62,s.width-28,58,9,SURFACE());
-    Text(rt,L"ИГРОВОЙ СЕРВЕР",26,71,150,13,8,MUTED(),true);
-    Text(rt,L"212.22.85.14 : 27000",26,88,220,18,12,FG(),true);
-    Text(rt,g_online?g_players.c_str():L"Ожидание подключения",s.width-165,89,145,16,8,g_online?FG():MUTED());
-    Text(rt,L"ПОДКЛЮЧЕНИЕ RCON",16,135,220,15,9,FG(),true);
-    Text(rt,L"IP-АДРЕС",26,151,150,12,8,MUTED());
-    Text(rt,L"ПОРТ",286,151,100,12,8,MUTED());
-    Text(rt,L"RCON-ПАРОЛЬ",26,203,180,12,8,MUTED());
+    // Server summary card
+    Round(rt,14,62,s.width-28,62,10,D2D1::ColorF(1,1,1,0.055f));
+    Round(rt,26,75,5,34,2,D2D1::ColorF(0.86f,0.13f,0.11f,1));
+    Text(rt,L"ИГРОВОЙ СЕРВЕР",42,70,180,13,8,MUTED(),true);
+    Text(rt,L"212.22.85.14 : 27000",42,87,220,19,12,FG(),true);
+    Round(rt,s.width-151,83,1,23,0.5f,D2D1::ColorF(1,1,1,0.13f));
+    Text(rt,g_online?g_players.c_str():L"ОЖИДАНИЕ",s.width-139,87,116,17,9,g_online?D2D1::ColorF(0.35f,0.86f,0.52f,1):MUTED(),true);
+
+    Text(rt,L"ПОДКЛЮЧЕНИЕ RCON",16,139,220,15,9,FG(),true);
+    Text(rt,L"Укажи адрес сервера и данные авторизации",16,153,350,13,8,MUTED());
+    Text(rt,L"IP-АДРЕС",26,174,150,12,8,MUTED(),true);
+    Text(rt,L"ПОРТ",286,174,100,12,8,MUTED(),true);
+    Text(rt,L"RCON-ПАРОЛЬ",26,226,180,12,8,MUTED(),true);
     Text(rt,L"ПОСЛЕДНИЙ ОТВЕТ",16,296,220,15,9,FG(),true);
-    Round(rt,14,315,s.width-28,62,8,SURFACE());
-    Text(rt,L"Ответ сервера будет отображён здесь",26,326,s.width-52,16,9,MUTED());
+    Round(rt,14,315,s.width-28,62,9,D2D1::ColorF(0,0,0,0.16f));
+    Round(rt,14,315,s.width-28,62,9,D2D1::ColorF(1,1,1,0.09f),false);
+    Text(rt,L"Ответ сервера появится после выполнения команды",26,326,s.width-52,16,9,MUTED());
     Text(rt,L"RCON-КОНСОЛЬ",16,388,180,14,9,FG(),true);
-    Text(rt,L"Команда выполняется от имени сервера",16,444,300,14,8,MUTED());
+    Text(rt,L"Вводи команды Source RCON",16,444,300,14,8,MUTED());
     rt->EndDraw();
 }
 static bool GetRectForClass(const wchar_t* cls,RECT& r) {
@@ -339,9 +345,9 @@ static void PlacePanel(bool expanded) {
         ApplyAcrylic(g_popup); g_animStep=0; SetTimer(g_popup,TIMER_ANIMATION,15,nullptr);
         ShowWindow(g_host,SW_SHOW); ShowWindow(g_port,SW_SHOW); ShowWindow(g_password,SW_SHOW);
         ShowWindow(g_command,SW_SHOW); ShowWindow(g_output,SW_SHOW); ShowWindow(g_test,SW_SHOW); ShowWindow(g_execute,SW_SHOW);
-        SetWindowPos(g_host,nullptr,26,164,250,29,SWP_NOZORDER);
-        SetWindowPos(g_port,nullptr,286,164,118,29,SWP_NOZORDER);
-        SetWindowPos(g_password,nullptr,26,216,378,29,SWP_NOZORDER);
+        SetWindowPos(g_host,nullptr,26,190,250,29,SWP_NOZORDER);
+        SetWindowPos(g_port,nullptr,286,190,118,29,SWP_NOZORDER);
+        SetWindowPos(g_password,nullptr,26,242,378,29,SWP_NOZORDER);
         SetWindowPos(g_test,nullptr,26,253,378,30,SWP_NOZORDER);
         SetWindowPos(g_output,nullptr,26,315,378,62,SWP_NOZORDER);
         SetWindowPos(g_command,nullptr,26,406,286,29,SWP_NOZORDER);
@@ -399,11 +405,11 @@ static LRESULT CALLBACK PopupProc(HWND h,UINT m,WPARAM w,LPARAM l) {
         if(LOWORD(w)==ID_TEST || LOWORD(w)==ID_EXECUTE) { SubmitCommand(g_controller); return 0; }
         break;
     case WM_CTLCOLOREDIT: {
-        HDC dc=(HDC)w; SetTextColor(dc,RGB(242,242,244)); SetBkColor(dc,RGB(35,35,38));
+        HDC dc=(HDC)w; SetTextColor(dc,RGB(246,246,248)); SetBkColor(dc,RGB(31,31,34));
         return (LRESULT)g_editBrush;
     }
     case WM_CTLCOLORSTATIC: {
-        HDC dc=(HDC)w; SetTextColor(dc,RGB(220,220,224)); SetBkColor(dc,RGB(35,35,38));
+        HDC dc=(HDC)w; SetTextColor(dc,RGB(224,224,228)); SetBkColor(dc,RGB(31,31,34));
         return (LRESULT)g_editBrush;
     }
     case WM_DRAWITEM: {
@@ -426,18 +432,20 @@ static LRESULT CALLBACK PopupProc(HWND h,UINT m,WPARAM w,LPARAM l) {
         break;
     }
     case WM_CREATE: {
-        g_host=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"212.22.85.14",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_HOST,nullptr,nullptr);
-        g_port=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"27000",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PORT,nullptr,nullptr);
-        g_password=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"",WS_CHILD|ES_PASSWORD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PASSWORD,nullptr,nullptr);
+        g_host=CreateWindowExW(0,L"EDIT",L"212.22.85.14",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_HOST,nullptr,nullptr);
+        g_port=CreateWindowExW(0,L"EDIT",L"27000",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PORT,nullptr,nullptr);
+        g_password=CreateWindowExW(0,L"EDIT",L"",WS_CHILD|ES_PASSWORD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PASSWORD,nullptr,nullptr);
         g_test=CreateWindowW(L"BUTTON",L"Проверить подключение",WS_CHILD|BS_OWNERDRAW,0,0,0,0,h,(HMENU)ID_TEST,nullptr,nullptr);
-        g_output=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"Ожидание ответа сервера.",WS_CHILD|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL|WS_VSCROLL,0,0,0,0,h,(HMENU)ID_OUTPUT,nullptr,nullptr);
-        g_command=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"status",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_COMMAND,nullptr,nullptr);
+        g_output=CreateWindowExW(0,L"EDIT",L"Ожидание ответа сервера.",WS_CHILD|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL|WS_VSCROLL,0,0,0,0,h,(HMENU)ID_OUTPUT,nullptr,nullptr);
+        g_command=CreateWindowExW(0,L"EDIT",L"status",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_COMMAND,nullptr,nullptr);
         g_execute=CreateWindowW(L"BUTTON",L"Выполнить",WS_CHILD|BS_OWNERDRAW,0,0,0,0,h,(HMENU)ID_EXECUTE,nullptr,nullptr);
-        g_editBrush=CreateSolidBrush(RGB(35,35,38));
+        g_editBrush=CreateSolidBrush(RGB(31,31,34));
         g_controlFont=CreateFontW(-16,0,0,0,FW_MEDIUM,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
         HWND controls[]={g_host,g_port,g_password,g_command,g_output,g_test,g_execute};
         for(HWND control:controls) if(control) SendMessageW(control,WM_SETFONT,(WPARAM)g_controlFont,TRUE);
         SendMessageW(g_host,EM_SETLIMITTEXT,255,0); SendMessageW(g_password,EM_SETLIMITTEXT,511,0); SendMessageW(g_command,EM_SETLIMITTEXT,1023,0);
+        for(HWND edit:{g_host,g_port,g_password,g_command}) SendMessageW(edit,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELONG(8,8));
+        SendMessageW(g_output,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,MAKELONG(8,8));
         return 0;
     }
     case WM_DESTROY: if(g_popupRt){g_popupRt->Release();g_popupRt=nullptr;} return 0;
