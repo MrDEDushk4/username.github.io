@@ -48,6 +48,7 @@ static constexpr int ID_EXECUTE = 1007;
 struct RconResult {
     bool success = false;
     std::wstring message;
+    std::wstring players;
 };
 
 struct UiState {
@@ -75,6 +76,7 @@ static std::atomic<bool> g_stopping{false};
 static bool g_expanded = false;
 static bool g_busy = false;
 static bool g_lightTaskbar = false;
+static std::wstring g_players = L"-- / --";
 static int g_animStep = 0;
 static int g_popupX = 0;
 static int g_popupY = 0;
@@ -187,6 +189,21 @@ static RconResult RunRcon(const std::wstring& hostW,const std::wstring& portW,co
     }
     closesocket(sock); WSACleanup();
     rr.success=true;
+    size_t pl=response.find("players");
+    if(pl!=std::string::npos) {
+        size_t colon=response.find(':',pl);
+        size_t open=response.find('(',colon==std::string::npos?pl:colon);
+        size_t close=response.find(')',open==std::string::npos?pl:open);
+        if(colon!=std::string::npos&&open!=std::string::npos&&close!=std::string::npos) {
+            std::string current=response.substr(colon+1,open-colon-1);
+            while(!current.empty()&&isspace((unsigned char)current.front()))current.erase(current.begin());
+            while(!current.empty()&&isspace((unsigned char)current.back()))current.pop_back();
+            std::string maximum=response.substr(open+1,close-open-1);
+            size_t maxPos=maximum.find("max"); if(maxPos!=std::string::npos)maximum=maximum.substr(0,maxPos);
+            while(!maximum.empty()&&isspace((unsigned char)maximum.back()))maximum.pop_back();
+            rr.players=Utf8ToWide(current+" / "+maximum);
+        }
+    }
     rr.message=L"> "+commandW+L"\r\n"+(response.empty()?L"(команда выполнена; пустой ответ)":Utf8ToWide(response));
     return rr;
 }
@@ -340,6 +357,7 @@ static void SubmitCommand(HWND hwnd) {
         auto* result=new RconResult(std::move(r));
         if(!PostMessageW(hwnd,WM_RCON_RESULT,0,(LPARAM)result))delete result;
     }).detach();
+    if(!pw.empty())SecureZeroMemory(pw.data(),pw.size()*sizeof(wchar_t));
 }
 static LRESULT CALLBACK PillProc(HWND h,UINT m,WPARAM w,LPARAM l) {
     switch(m) {
@@ -391,7 +409,7 @@ static LRESULT CALLBACK MainProc(HWND h,UINT m,WPARAM w,LPARAM l) {
         if(LOWORD(w)==ID_TEST || LOWORD(w)==ID_EXECUTE) { SubmitCommand(g_controller); return 0; }
         break;
     case WM_RCON_RESULT: {
-        auto* r=(RconResult*)l; if(r){g_busy=false; EnableWindow(g_test,TRUE); EnableWindow(g_execute,TRUE); SetWindowTextW(g_output,r->message.c_str());
+        auto* r=(RconResult*)l; if(r){g_busy=false; EnableWindow(g_test,TRUE); EnableWindow(g_execute,TRUE); if(!r->players.empty())g_players=r->players; SetWindowTextW(g_output,r->message.c_str());
             SetWindowTextW(g_command,L"");
             InvalidateRect(g_popup,nullptr,FALSE); InvalidateRect(g_pill,nullptr,FALSE); delete r;
         } return 0;
