@@ -30,7 +30,6 @@
 #include <windows.h>
 #include <algorithm>
 #include <dwmapi.h>
-#include <shellapi.h>
 #include <d2d1.h>
 #include <dwrite.h>
 #include <atomic>
@@ -90,7 +89,6 @@ static const UINT_PTR TIMER_REFRESH = 2;
 static const UINT_PTR TIMER_POPUP_ANIM = 3;
 
 static const int IDM_REFRESH = 1001;
-static const int IDM_OPEN_CLI = 1002;
 
 struct QuotaEntry {
     std::wstring group;
@@ -1208,18 +1206,11 @@ static LRESULT CALLBACK PillWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM l
             GetCursorPos(&pt);
             HMENU menu = CreatePopupMenu();
             AppendMenuW(menu, MF_STRING, IDM_REFRESH, L"Обновить сейчас");
-            AppendMenuW(menu, MF_STRING, IDM_OPEN_CLI, L"Открыть CLI (agy)");
             int cmd = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
                                      pt.x, pt.y, 0, hwnd, nullptr);
             DestroyMenu(menu);
             if (cmd == IDM_REFRESH) {
                 TriggerRefreshAsync();
-            } else if (cmd == IDM_OPEN_CLI) {
-                std::wstring agy = FindAgyExe();
-                if (!agy.empty()) {
-                    std::wstring args = L"/k \"" + agy + L"\"";
-                    ShellExecuteW(nullptr, L"open", L"cmd.exe", args.c_str(), nullptr, SW_SHOW);
-                }
             }
             return 0;
         }
