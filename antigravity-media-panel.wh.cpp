@@ -223,6 +223,7 @@ static int g_popupTargetY = 0;
 static int g_popupStartY = 0;
 static int g_popupAnimStep = 0;
 static float g_popupContentAlpha = 1.0f;
+static bool g_popupClosing = false;
 static int g_popupHover = 0; // 0=none, 1=shuffle, 2=prev, 3=play, 4=next, 5=repeat, 6=nextCard, 7=mute
 static bool g_draggingSeek = false;
 static bool g_draggingVol = false;
@@ -1457,12 +1458,12 @@ static void RepositionPillOnUI(bool force = false) {
     if (shouldShow != g_pillVisible) {
         g_pillVisible = shouldShow;
         if (!shouldShow) {
-            if (g_popupHwnd && IsWindow(g_popupHwnd)) DestroyWindow(g_popupHwnd);
-            ShowWindow(g_pillHwnd, SW_HIDE);
+            if (g_popupHwnd && IsWindow(g_popupHwnd)) StartPopupClose(g_popupHwnd);
+            AnimateWindow(g_pillHwnd, 180, AW_SLIDE | AW_HIDE | AW_VER_NEGATIVE);
             UpdateAnimTimerState();
             return;
         } else {
-            ShowWindow(g_pillHwnd, SW_SHOWNA);
+            AnimateWindow(g_pillHwnd, 180, AW_SLIDE | AW_VER_POSITIVE);
             force = true;
         }
     }
@@ -1524,6 +1525,13 @@ static void ApplyVolFromX(int mx) {
     float vx = (kPopupW - kVolW) * 0.5f + 8.0f;
     float frac = std::clamp((static_cast<float>(mx) - vx) / kVolW, 0.0f, 1.0f);
     SetSystemVolume(frac);
+}
+
+static void StartPopupClose(HWND hwnd) {
+    if (!hwnd || !IsWindow(hwnd) || g_popupClosing) return;
+    g_popupClosing = true;
+    g_popupAnimStep = static_cast<int>(std::round(std::clamp(g_popupContentAlpha, 0.0f, 1.0f) * 9.0f));
+    SetTimer(hwnd, TIMER_POPUP_ANIM, 15, nullptr);
 }
 
 static LRESULT CALLBACK PopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -1613,29 +1621,30 @@ static LRESULT CALLBACK PopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 
         case WM_ACTIVATE:
             if (LOWORD(wParam) == WA_INACTIVE) {
-                DestroyWindow(hwnd);
+                StartPopupClose(hwnd);
                 return 0;
             }
             break;
 
         case WM_KEYDOWN:
             if (wParam == VK_ESCAPE) {
-                DestroyWindow(hwnd);
+                StartPopupClose(hwnd);
                 return 0;
             }
             break;
 
         case WM_TIMER:
             if (wParam == TIMER_POPUP_ANIM) {
-                g_popupAnimStep++;
-                float t = std::min(1.0f, static_cast<float>(g_popupAnimStep) / 9.0f);
+                if (g_popupClosing) { if (g_popupAnimStep > 0) --g_popupAnimStep; }
+                else if (g_popupAnimStep < 9) ++g_popupAnimStep;
+                float t = std::clamp(static_cast<float>(g_popupAnimStep) / 9.0f, 0.0f, 1.0f);
                 float eased = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
                 g_popupContentAlpha = eased;
                 int ny = g_popupStartY + static_cast<int>(std::round((g_popupTargetY - g_popupStartY) * eased));
-                SetWindowPos(hwnd, HWND_TOPMOST, g_popupX, ny, kPopupW, kPopupH,
-                             SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                SetWindowPos(hwnd, HWND_TOPMOST, g_popupX, ny, kPopupW, kPopupH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
                 RenderPopupOnUI(hwnd);
-                if (t >= 1.0f) KillTimer(hwnd, TIMER_POPUP_ANIM);
+                if (g_popupClosing && g_popupAnimStep == 0) { KillTimer(hwnd, TIMER_POPUP_ANIM); DestroyWindow(hwnd); }
+                else if (!g_popupClosing && g_popupAnimStep == 9) KillTimer(hwnd, TIMER_POPUP_ANIM);
                 return 0;
             }
             break;
@@ -1659,8 +1668,7 @@ static LRESULT CALLBACK PopupWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM 
 
 static void TogglePopupOnUI() {
     if (g_popupHwnd && IsWindow(g_popupHwnd)) {
-        DestroyWindow(g_popupHwnd);
-        g_popupHwnd = nullptr;
+        StartPopupClose(g_popupHwnd);
         return;
     }
     if (GetTickCount64() - g_popupClosedTick < 280) return;
@@ -1704,6 +1712,7 @@ static void TogglePopupOnUI() {
         bool light = IsLightTaskbar();
         ApplyGlassBlur(g_popupHwnd, light, false, light ? 0xB8 : 0xA8);
         g_popupAnimStep = 0;
+        g_popupClosing = false;
         g_popupContentAlpha = 0.0f;
         RenderPopupOnUI(g_popupHwnd);
         SetTimer(g_popupHwnd, TIMER_POPUP_ANIM, 15, nullptr);
