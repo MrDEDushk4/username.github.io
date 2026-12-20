@@ -457,7 +457,7 @@ static QuotaState ParseUsageOutput(const std::string& out, DWORD exitCode) {
             low.find("login") != std::string::npos) {
             st.status = 2;
             st.shortText = L"Вход";
-            st.details = L"Нужна авторизация. Нажми ПКМ → Открыть CLI.";
+            st.details = L"Нужна авторизация. Открой терминал Windows вручную и выполни вход в agy.";
             return st;
         }
         st.status = 3;
