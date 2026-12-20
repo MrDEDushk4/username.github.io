@@ -1,434 +1,414 @@
 // ==WindhawkMod==
 // @id              fenix-server-monitor
 // @name            Fenix Server Monitor
-// @description     Compact taskbar panel for testing and using a Garry's Mod Source RCON connection.
-// @version         0.1.0
+// @description     Fenix Roleplay Acrylic taskbar panel with Source RCON controls.
+// @version         0.2.0
 // @author          Fenix Roleplay
 // @include         explorer.exe
-// @compilerOptions -luser32 -lgdi32 -lws2_32 -ldwmapi
+// @compilerOptions -ld2d1 -ldwrite -ldwmapi -luser32 -lgdi32 -lws2_32
 // ==/WindhawkMod==
 
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
 #include <dwmapi.h>
+#include <d2d1.h>
+#include <dwrite.h>
 
-#include <string>
-#include <vector>
-#include <thread>
+#include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
-#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
 
-static const wchar_t* kClassName = L"FenixServerMonitorWindow";
-static const wchar_t* kMediaPillClass = L"WH_AntigravityMediaPill";
-static const wchar_t* kQuotaPillClass = L"WH_AntigravityQuotaPill";
+#pragma comment(lib, "d2d1.lib")
+#pragma comment(lib, "dwrite.lib")
+#pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "ws2_32.lib")
+
+static const wchar_t* kPillClass = L"WH_FenixServerPill";
+static const wchar_t* kPopupClass = L"WH_FenixServerPopup";
+static const wchar_t* kMediaClass = L"WH_AntigravityMediaPill";
+static const wchar_t* kQuotaClass = L"WH_AntigravityQuotaPill";
+
 static constexpr UINT WM_RCON_RESULT = WM_APP + 71;
-static constexpr int ID_TOGGLE = 1001;
-static constexpr int ID_HOST = 1002;
-static constexpr int ID_PORT = 1003;
-static constexpr int ID_PASSWORD = 1004;
-static constexpr int ID_TEST = 1005;
-static constexpr int ID_STATUS = 1006;
-static constexpr int ID_OUTPUT = 1007;
-
-static HWND g_window = nullptr;
-static HWND g_toggle = nullptr;
-static HWND g_host = nullptr;
-static HWND g_port = nullptr;
-static HWND g_password = nullptr;
-static HWND g_test = nullptr;
-static HWND g_status = nullptr;
-static HWND g_output = nullptr;
-static HANDLE g_uiThread = nullptr;
-static DWORD g_uiThreadId = 0;
-static std::atomic<bool> g_stopping{false};
-static bool g_expanded = false;
-static bool g_busy = false;
+static constexpr UINT WM_RCON_LOG = WM_APP + 72;
+static constexpr UINT_PTR TIMER_POSITION = 1;
+static constexpr UINT_PTR TIMER_ANIMATION = 2;
+static constexpr int ID_HOST = 1001;
+static constexpr int ID_PORT = 1002;
+static constexpr int ID_PASSWORD = 1003;
+static constexpr int ID_COMMAND = 1004;
 
 struct RconResult {
     bool success = false;
     std::wstring message;
 };
 
-static std::wstring Utf8ToWide(const std::string& value) {
-    if (value.empty()) return L"";
-    int count = MultiByteToWideChar(CP_UTF8, 0, value.c_str(),
-                                    static_cast<int>(value.size()), nullptr, 0);
-    if (count <= 0) return L"";
-    std::wstring result(count, L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, value.c_str(),
-                        static_cast<int>(value.size()), result.data(), count);
-    return result;
-}
-
-static bool SendAll(SOCKET s, const char* data, int length) {
-    int sent = 0;
-    while (sent < length) {
-        int n = send(s, data + sent, length - sent, 0);
-        if (n <= 0) return false;
-        sent += n;
-    }
-    return true;
-}
-
-static bool ReceiveAll(SOCKET s, char* data, int length) {
-    int received = 0;
-    while (received < length) {
-        int n = recv(s, data + received, length - received, 0);
-        if (n <= 0) return false;
-        received += n;
-    }
-    return true;
-}
-
-static void AppendInt32(std::vector<char>& packet, int32_t value) {
-    for (int i = 0; i < 4; ++i)
-        packet.push_back(static_cast<char>((static_cast<uint32_t>(value) >> (i * 8)) & 0xFF));
-}
-
-static bool SendPacket(SOCKET s, int32_t id, int32_t type, const std::string& body) {
-    std::vector<char> packet;
-    int32_t size = static_cast<int32_t>(body.size()) + 10;
-    AppendInt32(packet, size);
-    AppendInt32(packet, id);
-    AppendInt32(packet, type);
-    packet.insert(packet.end(), body.begin(), body.end());
-    packet.push_back('\0');
-    packet.push_back('\0');
-    return SendAll(s, packet.data(), static_cast<int>(packet.size()));
-}
-
-struct Packet {
-    int32_t id = 0;
-    int32_t type = 0;
-    std::string body;
+struct UiState {
+    bool online = false;
+    bool busy = false;
+    std::wstring status = L"Ожидание подключения";
+    std::wstring output = L"Введи RCON-пароль и нажми «Проверить подключение».";
+    std::wstring command = L"";
+    std::wstring host = L"212.22.85.14";
+    std::wstring port = L"27000";
 };
 
-static bool ReceivePacket(SOCKET s, Packet& packet) {
-    char sizeBytes[4]{};
-    if (!ReceiveAll(s, sizeBytes, 4)) return false;
+static HWND g_pill = nullptr;
+static HWND g_popup = nullptr;
+static HWND g_host = nullptr;
+static HWND g_port = nullptr;
+static HWND g_password = nullptr;
+static HWND g_command = nullptr;
+static HANDLE g_uiThread = nullptr;
+static std::atomic<bool> g_stopping{false};
+static bool g_expanded = false;
+static bool g_busy = false;
+static bool g_lightTaskbar = false;
+static int g_animStep = 0;
+static int g_popupX = 0;
+static int g_popupY = 0;
+static int g_popupTargetY = 0;
+static int g_popupW = 430;
+static int g_popupH = 390;
+static ID2D1Factory* g_d2d = nullptr;
+static IDWriteFactory* g_write = nullptr;
+static ID2D1HwndRenderTarget* g_pillRt = nullptr;
+static ID2D1HwndRenderTarget* g_popupRt = nullptr;
+static SetWindowCompositionAttribute_t g_setWca = nullptr;
 
-    uint32_t size =
-        static_cast<uint8_t>(sizeBytes[0]) |
-        (static_cast<uint32_t>(static_cast<uint8_t>(sizeBytes[1])) << 8) |
-        (static_cast<uint32_t>(static_cast<uint8_t>(sizeBytes[2])) << 16) |
-        (static_cast<uint32_t>(static_cast<uint8_t>(sizeBytes[3])) << 24);
+enum ACCENT_STATE { ACCENT_DISABLED=0, ACCENT_ENABLE_BLURBEHIND=3, ACCENT_ENABLE_ACRYLICBLURBEHIND=4 };
+struct ACCENT_POLICY { ACCENT_STATE AccentState; DWORD AccentFlags; DWORD GradientColor; DWORD AnimationId; };
+struct WINDOWCOMPOSITIONATTRIBDATA { DWORD Attrib; PVOID pvData; SIZE_T cbData; };
+using SetWindowCompositionAttribute_t = BOOL(WINAPI*)(HWND, WINDOWCOMPOSITIONATTRIBDATA*);
 
-    if (size < 10 || size > 1024 * 1024) return false;
-    std::vector<char> data(size);
-    if (!ReceiveAll(s, data.data(), static_cast<int>(size))) return false;
+#ifndef DWMWA_WINDOW_CORNER_PREFERENCE
+#define DWMWA_WINDOW_CORNER_PREFERENCE 33
+#endif
+#ifndef DWMWA_BORDER_COLOR
+#define DWMWA_BORDER_COLOR 34
+#endif
+#ifndef DWMWCP_ROUND
+#define DWMWCP_ROUND 2
+#endif
+#ifndef DWMWA_USE_IMMERSIVE_DARK_MODE
+#define DWMWA_USE_IMMERSIVE_DARK_MODE 20
+#endif
+#ifndef DWMWA_COLOR_NONE
+#define DWMWA_COLOR_NONE 0xFFFFFFFE
+#endif
 
-    auto readInt = [&](int offset) -> int32_t {
-        uint32_t v =
-            static_cast<uint8_t>(data[offset]) |
-            (static_cast<uint32_t>(static_cast<uint8_t>(data[offset + 1])) << 8) |
-            (static_cast<uint32_t>(static_cast<uint8_t>(data[offset + 2])) << 16) |
-            (static_cast<uint32_t>(static_cast<uint8_t>(data[offset + 3])) << 24);
-        return static_cast<int32_t>(v);
-    };
+static std::wstring Utf8ToWide(const std::string& s) {
+    if (s.empty()) return L"";
+    int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0);
+    if (n <= 0) return L"";
+    std::wstring out(n, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n);
+    return out;
+}
+static std::string WideToUtf8(const std::wstring& s) {
+    if (s.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0, nullptr, nullptr);
+    if (n <= 0) return {};
+    std::string out(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), out.data(), n, nullptr, nullptr);
+    return out;
+}
+static void PutInt(std::vector<char>& p, int32_t v) {
+    uint32_t u = (uint32_t)v;
+    for (int i=0;i<4;i++) p.push_back((char)((u>>(i*8))&255));
+}
+static bool SendAll(SOCKET s,const char* p,int n) {
+    int done=0; while(done<n) { int r=send(s,p+done,n-done,0); if(r<=0)return false; done+=r; } return true;
+}
+static bool ReadAll(SOCKET s,char* p,int n) {
+    int done=0; while(done<n) { int r=recv(s,p+done,n-done,0); if(r<=0)return false; done+=r; } return true;
+}
+struct Packet { int32_t id=0,type=0; std::string body; };
+static bool SendPacket(SOCKET s,int32_t id,int32_t type,const std::string& body) {
+    std::vector<char> p; PutInt(p,(int32_t)body.size()+10); PutInt(p,id); PutInt(p,type);
+    p.insert(p.end(),body.begin(),body.end()); p.push_back(0); p.push_back(0);
+    return SendAll(s,p.data(),(int)p.size());
+}
+static bool ReadPacket(SOCKET s,Packet& out) {
+    char h[4]; if(!ReadAll(s,h,4))return false;
+    uint32_t n=(uint8_t)h[0]|((uint32_t)(uint8_t)h[1]<<8)|((uint32_t)(uint8_t)h[2]<<16)|((uint32_t)(uint8_t)h[3]<<24);
+    if(n<10||n>1024*1024)return false;
+    std::vector<char> b(n); if(!ReadAll(s,b.data(),(int)n))return false;
+    auto i32=[&](int o){uint32_t v=(uint8_t)b[o]|((uint32_t)(uint8_t)b[o+1]<<8)|((uint32_t)(uint8_t)b[o+2]<<16)|((uint32_t)(uint8_t)b[o+3]<<24);return (int32_t)v;};
+    out.id=i32(0); out.type=i32(4); out.body.assign(b.data()+8,b.data()+n-2); return true;
+}
+static RconResult RunRcon(const std::wstring& hostW,const std::wstring& portW,const std::wstring& passW,const std::wstring& commandW) {
+    RconResult rr;
+    if(hostW.empty()||portW.empty()||passW.empty()) { rr.message=L"Заполни IP, порт и RCON-пароль."; return rr; }
+    wchar_t* end=nullptr; long port=wcstol(portW.c_str(),&end,10);
+    if(!end||*end||port<1||port>65535) { rr.message=L"Некорректный порт."; return rr; }
+    WSADATA wd{}; if(WSAStartup(MAKEWORD(2,2),&wd)) { rr.message=L"Ошибка Winsock."; return rr; }
+    addrinfo hints{}; hints.ai_family=AF_UNSPEC; hints.ai_socktype=SOCK_STREAM; hints.ai_protocol=IPPROTO_TCP;
+    std::string host=WideToUtf8(hostW),portS=std::to_string(port); addrinfo* list=nullptr;
+    if(getaddrinfo(host.c_str(),portS.c_str(),&hints,&list)!=0||!list) { WSACleanup(); rr.message=L"Не удалось разрешить адрес."; return rr; }
+    SOCKET sock=INVALID_SOCKET;
+    for(auto a=list;a;a=a->ai_next) {
+        sock=socket(a->ai_family,a->ai_socktype,a->ai_protocol); if(sock==INVALID_SOCKET)continue;
+        DWORD timeout=4000; setsockopt(sock,SOL_SOCKET,SO_RCVTIMEO,(char*)&timeout,sizeof(timeout)); setsockopt(sock,SOL_SOCKET,SO_SNDTIMEO,(char*)&timeout,sizeof(timeout));
+        if(connect(sock,a->ai_addr,(int)a->ai_addrlen)==0)break;
+        closesocket(sock); sock=INVALID_SOCKET;
+    }
+    freeaddrinfo(list);
+    if(sock==INVALID_SOCKET) { int e=WSAGetLastError(); WSACleanup(); rr.message=L"TCP недоступен. Winsock: "+std::to_wstring(e)+L". Проверь RCON-порт и firewall."; return rr; }
+    std::string pass=WideToUtf8(passW);
+    if(!SendPacket(sock,1,3,pass)) { closesocket(sock); WSACleanup(); rr.message=L"Не удалось отправить авторизацию."; return rr; }
+    SecureZeroMemory(pass.data(),pass.size());
+    Packet auth;
+    if(!ReadPacket(sock,auth)) { closesocket(sock); WSACleanup(); rr.message=L"Нет ответа авторизации RCON."; return rr; }
+    if(auth.id==-1) { closesocket(sock); WSACleanup(); rr.message=L"Сервер отклонил RCON-пароль."; return rr; }
+    if(auth.id!=1) { closesocket(sock); WSACleanup(); rr.message=L"Неожиданный пакет авторизации."; return rr; }
+    std::string cmd=WideToUtf8(commandW.empty()?L"status":commandW);
+    if(!SendPacket(sock,2,2,cmd)) { closesocket(sock); WSACleanup(); rr.message=L"Не удалось отправить команду."; return rr; }
+    std::string response;
+    Packet p;
+    if(ReadPacket(sock,p)&&p.id==2) response=p.body;
+    // Some Source servers split large replies. Collect immediately available continuation packets.
+    u_long available=0;
+    while(ioctlsocket(sock,FIONREAD,&available)==0&&available>=4) {
+        Packet more; if(!ReadPacket(sock,more))break;
+        if(more.id==2) response+=more.body;
+        available=0;
+    }
+    closesocket(sock); WSACleanup();
+    rr.success=true;
+    rr.message=L"> "+commandW+L"\r\n"+(response.empty()?L"(команда выполнена; пустой ответ)":Utf8ToWide(response));
+    return rr;
+}
 
-    packet.id = readInt(0);
-    packet.type = readInt(4);
-    packet.body.assign(data.data() + 8, data.data() + size - 2);
+static bool IsLightTheme() {
+    DWORD v=0,sz=sizeof(v); HKEY k=nullptr;
+    if(RegOpenKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",0,KEY_READ,&k)==ERROR_SUCCESS) {
+        RegQueryValueExW(k,L"SystemUsesLightTheme",nullptr,nullptr,(LPBYTE)&v,&sz); RegCloseKey(k);
+    }
+    return v!=0;
+}
+static void ApplyAcrylic(HWND h,bool hover=false) {
+    if(!h)return;
+    MARGINS m{-1,-1,-1,-1}; DwmExtendFrameIntoClientArea(h,&m);
+    DWORD corner=DWMWCP_ROUND,dark=IsLightTheme()?0:1,none=DWMWA_COLOR_NONE;
+    DwmSetWindowAttribute(h,DWMWA_WINDOW_CORNER_PREFERENCE,&corner,sizeof(corner));
+    DwmSetWindowAttribute(h,DWMWA_USE_IMMERSIVE_DARK_MODE,&dark,sizeof(dark));
+    DwmSetWindowAttribute(h,DWMWA_BORDER_COLOR,&none,sizeof(none));
+    if(!g_setWca) { HMODULE u=GetModuleHandleW(L"user32.dll"); if(u)g_setWca=(SetWindowCompositionAttribute_t)GetProcAddress(u,"SetWindowCompositionAttribute"); }
+    if(g_setWca) {
+        ACCENT_POLICY p{}; p.AccentState=ACCENT_ENABLE_ACRYLICBLURBEHIND;
+        DWORD alpha=IsLightTheme()?(hover?0x92:0x6E):(hover?0x7A:0x58);
+        DWORD tint=IsLightTheme()?0x00F7F5F3:0x00252220;
+        p.GradientColor=(alpha<<24)|tint;
+        WINDOWCOMPOSITIONATTRIBDATA d{19,&p,sizeof(p)};
+        if(!g_setWca(h,&d)) { p.AccentState=ACCENT_ENABLE_BLURBEHIND; g_setWca(h,&d); }
+    }
+}
+static bool EnsureFactories() {
+    if(!g_d2d&&FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED,&g_d2d)))return false;
+    if(!g_write&&FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED,__uuidof(IDWriteFactory),(IUnknown**)&g_write)))return false;
     return true;
 }
-
-static RconResult TestRcon(const std::wstring& host, const std::wstring& portText,
-                           const std::wstring& password) {
-    RconResult result;
-    if (host.empty() || portText.empty() || password.empty()) {
-        result.message = L"Укажи IP, порт и RCON-пароль.";
-        return result;
-    }
-
-    wchar_t* end = nullptr;
-    long portValue = wcstol(portText.c_str(), &end, 10);
-    if (!end || *end != L'\0' || portValue < 1 || portValue > 65535) {
-        result.message = L"Некорректный порт. Допустимый диапазон: 1–65535.";
-        return result;
-    }
-
-    WSADATA wsa{};
-    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
-        result.message = L"Не удалось инициализировать Winsock.";
-        return result;
-    }
-
-    addrinfo hints{};
-    hints.ai_family = AF_UNSPEC;
-    hints.ai_socktype = SOCK_STREAM;
-    hints.ai_protocol = IPPROTO_TCP;
-
-    std::string hostUtf8(host.begin(), host.end());
-    std::string portUtf8(portText.begin(), portText.end());
-    addrinfo* addresses = nullptr;
-    int gai = getaddrinfo(hostUtf8.c_str(), portUtf8.c_str(), &hints, &addresses);
-    if (gai != 0 || !addresses) {
-        WSACleanup();
-        result.message = L"Не удалось разрешить адрес сервера.";
-        return result;
-    }
-
-    SOCKET sock = INVALID_SOCKET;
-    for (addrinfo* ai = addresses; ai; ai = ai->ai_next) {
-        sock = socket(ai->ai_family, ai->ai_socktype, ai->ai_protocol);
-        if (sock == INVALID_SOCKET) continue;
-
-        DWORD timeoutMs = 3500;
-        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO,
-                   reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
-        setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO,
-                   reinterpret_cast<const char*>(&timeoutMs), sizeof(timeoutMs));
-
-        if (connect(sock, ai->ai_addr, static_cast<int>(ai->ai_addrlen)) == 0) break;
-        closesocket(sock);
-        sock = INVALID_SOCKET;
-    }
-    freeaddrinfo(addresses);
-
-    if (sock == INVALID_SOCKET) {
-        int error = WSAGetLastError();
-        WSACleanup();
-        result.message = L"TCP-подключение не удалось. Проверь IP, порт и доступность RCON. Код Winsock: " +
-                         std::to_wstring(error);
-        return result;
-    }
-
-    std::string passwordUtf8(password.begin(), password.end());
-    if (!SendPacket(sock, 1, 3, passwordUtf8)) {
-        closesocket(sock);
-        WSACleanup();
-        result.message = L"Не удалось отправить запрос авторизации RCON.";
-        return result;
-    }
-
-    Packet auth;
-    if (!ReceivePacket(sock, auth)) {
-        closesocket(sock);
-        WSACleanup();
-        result.message = L"Сервер не ответил на авторизацию. Возможно, это не RCON-порт.";
-        return result;
-    }
-
-    if (auth.id == -1) {
-        closesocket(sock);
-        WSACleanup();
-        result.message = L"Сервер отклонил пароль RCON.";
-        return result;
-    }
-    if (auth.id != 1) {
-        closesocket(sock);
-        WSACleanup();
-        result.message = L"Получен неожиданный ответ RCON.";
-        return result;
-    }
-
-    if (!SendPacket(sock, 2, 2, "status")) {
-        closesocket(sock);
-        WSACleanup();
-        result.message = L"Авторизация успешна, но команду status отправить не удалось.";
-        return result;
-    }
-
-    Packet response;
-    if (!ReceivePacket(sock, response)) {
-        closesocket(sock);
-        WSACleanup();
-        result.success = true;
-        result.message = L"RCON авторизация успешна. Ответ на status не получен.";
-        return result;
-    }
-
-    closesocket(sock);
-    WSACleanup();
-
-    result.success = true;
-    std::wstring output = Utf8ToWide(response.body);
-    result.message = L"RCON подключён успешно.\r\n\r\nОтвет команды status:\r\n" +
-                     (output.empty() ? L"(пустой ответ)" : output);
-    return result;
+static ID2D1HwndRenderTarget* Target(HWND h,ID2D1HwndRenderTarget*& rt) {
+    if(!EnsureFactories())return nullptr; RECT r{}; GetClientRect(h,&r);
+    UINT w=r.right-r.left,hh=r.bottom-r.top; if(!w||!hh)return nullptr;
+    if(!rt) {
+        auto props=D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED));
+        auto hp=D2D1::HwndRenderTargetProperties(h,D2D1::SizeU(w,hh));
+        if(FAILED(g_d2d->CreateHwndRenderTarget(props,hp,&rt)))return nullptr;
+        rt->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    } else { auto s=rt->GetPixelSize(); if(s.width!=w||s.height!=hh)rt->Resize(D2D1::SizeU(w,hh)); }
+    return rt;
 }
-
-static bool GetWindowRectByClass(const wchar_t* className, RECT& rect) {
-    HWND h = FindWindowW(className, nullptr);
-    if (!h || !IsWindowVisible(h)) return false;
-    return GetWindowRect(h, &rect) != FALSE;
-}
-
-static void SetExpanded(bool expanded) {
-    g_expanded = expanded;
-    if (!g_window) return;
-
-    // Position relative to the actual taskbar and existing Antigravity panels.
-    // Prefer a free slot immediately to the left of Quota, then Media.
-    RECT work{};
-    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-    int width = expanded ? 440 : 230;
-    int height = expanded ? 350 : 38;
-    int x = work.right - width - 18;
-    int y = work.bottom - height - 12;
-
-    RECT quotaRect{}, mediaRect{};
-    if (GetWindowRectByClass(kQuotaPillClass, quotaRect)) {
-        x = quotaRect.left - width - 8;
-        y = quotaRect.bottom - height;
-    } else if (GetWindowRectByClass(kMediaPillClass, mediaRect)) {
-        x = mediaRect.left - width - 8;
-        y = mediaRect.bottom - height;
+static void Text(ID2D1RenderTarget* rt,const wchar_t* value,float x,float y,float w,float h,float size,D2D1_COLOR_F color,bool bold=false) {
+    if(!g_write||!value)return; IDWriteTextFormat* f=nullptr;
+    if(FAILED(g_write->CreateTextFormat(L"Segoe UI",nullptr,bold?DWRITE_FONT_WEIGHT_SEMI_BOLD:DWRITE_FONT_WEIGHT_NORMAL,DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,size,L"",&f)))return;
+    ID2D1SolidColorBrush* b=nullptr;
+    if(SUCCEEDED(rt->CreateSolidColorBrush(color,&b))) {
+        f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        rt->DrawTextW(value,(UINT32)wcslen(value),f,D2D1::RectF(x,y,x+w,y+h),b,D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        b->Release();
     }
-
-    // Keep the panel inside the current work area on any monitor/resolution.
-    if (x < work.left + 4) x = work.left + 4;
-    if (x + width > work.right - 4) x = work.right - width - 4;
-    if (y < work.top + 4) y = work.top + 4;
-    if (y + height > work.bottom - 4) y = work.bottom - height - 4;
-
-    SetWindowPos(g_window, HWND_TOPMOST, x, y, width, height,
-                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
-
-    ShowWindow(g_host, expanded ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_port, expanded ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_password, expanded ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_test, expanded ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_status, expanded ? SW_SHOW : SW_HIDE);
-    ShowWindow(g_output, expanded ? SW_SHOW : SW_HIDE);
-    SetWindowTextW(g_toggle, expanded ? L"FENIX SERVER  |  Свернуть" : L"FENIX SERVER  |  -- игроков  |  OFFLINE");
+    f->Release();
 }
-
-static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-    switch (msg) {
+static void Round(ID2D1RenderTarget* rt,float x,float y,float w,float h,float radius,D2D1_COLOR_F c,bool fill=true) {
+    ID2D1SolidColorBrush* b=nullptr; if(FAILED(rt->CreateSolidColorBrush(c,&b)))return;
+    auto rr=D2D1::RoundedRect(D2D1::RectF(x,y,x+w,y+h),radius,radius);
+    if(fill)rt->FillRoundedRectangle(rr,b);else rt->DrawRoundedRectangle(rr,b,1.0f);
+    b->Release();
+}
+static D2D1_COLOR_F FG() { return IsLightTheme()?D2D1::ColorF(0.10f,0.10f,0.12f,0.97f):D2D1::ColorF(0.95f,0.96f,0.98f,0.97f); }
+static D2D1_COLOR_F MUTED() { return IsLightTheme()?D2D1::ColorF(0.38f,0.39f,0.42f,0.9f):D2D1::ColorF(0.68f,0.70f,0.74f,0.9f); }
+static D2D1_COLOR_F SURFACE() { return IsLightTheme()?D2D1::ColorF(1,1,1,0.38f):D2D1::ColorF(1,1,1,0.065f); }
+static void RenderPill(HWND h) {
+    auto rt=Target(h,g_pillRt); if(!rt)return; auto s=rt->GetSize(); rt->BeginDraw(); rt->Clear(D2D1::ColorF(0,0,0,0));
+    Round(rt,0.5f,0.5f,s.width-1,s.height-1,8,IsLightTheme()?D2D1::ColorF(0,0,0,0.10f):D2D1::ColorF(1,1,1,0.13f),false);
+    Round(rt,9,9,7,7,4,g_busy?D2D1::ColorF(1,0.72f,0.25f,1):g_expanded?D2D1::ColorF(0.86f,0.13f,0.11f,1):(g_lightTaskbar?D2D1::ColorF(0.2f,0.65f,0.35f,1):D2D1::ColorF(0.86f,0.13f,0.11f,1)));
+    Text(rt,L"FENIX SERVER",24,2,s.width-30,18,12,FG(),true);
+    Text(rt,g_busy?L"CONNECTING":g_expanded?L"OPEN":L"RCON MONITOR",24,16,s.width-30,13,8,MUTED());
+    rt->EndDraw();
+}
+static void RenderPopup(HWND h) {
+    auto rt=Target(h,g_popupRt); if(!rt)return; auto s=rt->GetSize(); rt->BeginDraw(); rt->Clear(D2D1::ColorF(0,0,0,0));
+    float a=std::max(0.2f,std::min(1.0f,(float)g_animStep/10.0f));
+    Round(rt,0.5f,0.5f,s.width-1,s.height-1,9,IsLightTheme()?D2D1::ColorF(0,0,0,0.13f*a):D2D1::ColorF(1,1,1,0.14f*a),false);
+    Round(rt,14,14,4,20,2,D2D1::ColorF(0.86f,0.13f,0.11f,a));
+    Text(rt,L"FENIX ROLEPLAY",27,11,220,18,10,MUTED());
+    Text(rt,L"Монитор сервера",27,28,260,25,17,FG(),true);
+    Text(rt,g_busy?L"ПОДКЛЮЧЕНИЕ":g_expanded?(L"● "+std::wstring(g_busy?L"BUSY":L"RCON")).c_str():L"● RCON",s.width-115,20,98,18,9,g_busy?D2D1::ColorF(1,0.72f,0.25f,1):g_expanded?D2D1::ColorF(0.3f,0.82f,0.48f,1):MUTED(),true);
+    Round(rt,14,62,s.width-28,58,7,SURFACE());
+    Text(rt,L"СЕРВЕР",26,72,100,14,8,MUTED(),true);
+    Text(rt,L"212.22.85.14 : 27000",26,89,220,19,12,FG(),true);
+    Text(rt,g_busy?L"Проверка соединения":g_expanded?(g_busy?L"Подключение...":L"Готов к работе"):L"Нажми для управления",s.width-170,88,145,16,9,MUTED());
+    Text(rt,L"RCON-ПОДКЛЮЧЕНИЕ",16,136,220,15,9,MUTED(),true);
+    Round(rt,14,158,s.width-28,42,6,SURFACE());
+    Text(rt,g_busy?L"Выполняется запрос...":L"IP, порт и пароль задаются ниже",26,171,s.width-52,16,10,FG());
+    Text(rt,L"ПОСЛЕДНИЙ ОТВЕТ",16,214,220,15,9,MUTED(),true);
+    Round(rt,14,235,s.width-28,72,6,SURFACE());
+    // The edit child overlays this region to provide selectable console output.
+    Text(rt,L"Команды выполняются через Source RCON",26,246,s.width-52,16,10,MUTED());
+    Text(rt,L"RCON-консоль",16,316,180,16,9,MUTED(),true);
+    Text(rt,L"Команда отправляется от имени сервера",16,365,300,14,8,MUTED());
+    rt->EndDraw();
+}
+static bool GetRectForClass(const wchar_t* cls,RECT& r) {
+    HWND h=FindWindowW(cls,nullptr); return h&&IsWindowVisible(h)&&GetWindowRect(h,&r);
+}
+static void PlacePanel(bool expanded) {
+    if(!g_pill)return;
+    RECT work{}; SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+    RECT quota{},media{}; int pillW=156,pillH=32;
+    int x=work.right-pillW-18,y=work.bottom-pillH-8;
+    if(GetRectForClass(kQuotaClass,quota)) { x=quota.left-pillW-7; y=quota.top+(quota.bottom-quota.top-pillH)/2; }
+    else if(GetRectForClass(kMediaClass,media)) { x=media.left-pillW-7; y=media.top+(media.bottom-media.top-pillH)/2; }
+    x=std::max(work.left+4,std::min(x,work.right-pillW-4)); y=std::max(work.top+4,std::min(y,work.bottom-pillH-4));
+    SetWindowPos(g_pill,HWND_TOPMOST,x,y,pillW,pillH,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+    if(expanded) {
+        int px=x-274; int py=y-g_popupH-8;
+        if(px<work.left+4)px=std::min(work.right-g_popupW-4,x);
+        if(py<work.top+4)py=y+pillH+8;
+        if(px+g_popupW>work.right-4)px=work.right-g_popupW-4;
+        if(py+g_popupH>work.bottom-4)py=work.bottom-g_popupH-4;
+        g_popupX=px; g_popupTargetY=py; g_popupY=py+12;
+        SetWindowPos(g_popup,HWND_TOPMOST,px,g_popupY,g_popupW,g_popupH,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+        ApplyAcrylic(g_popup); g_animStep=0; SetTimer(g_popup,TIMER_ANIMATION,15,nullptr);
+        ShowWindow(g_host,SW_SHOW); ShowWindow(g_port,SW_SHOW); ShowWindow(g_password,SW_SHOW);
+        ShowWindow(g_command,SW_SHOW);
+        SetWindowPos(g_host,nullptr,26,126,250,27,SWP_NOZORDER);
+        SetWindowPos(g_port,nullptr,286,126,118,27,SWP_NOZORDER);
+        SetWindowPos(g_password,nullptr,26,184,378,27,SWP_NOZORDER);
+        SetWindowPos(g_command,nullptr,26,337,378,27,SWP_NOZORDER);
+        InvalidateRect(g_popup,nullptr,FALSE);
+    } else {
+        ShowWindow(g_host,SW_HIDE); ShowWindow(g_port,SW_HIDE); ShowWindow(g_password,SW_HIDE); ShowWindow(g_command,SW_HIDE);
+        if(g_popup)ShowWindow(g_popup,SW_HIDE);
+    }
+    InvalidateRect(g_pill,nullptr,FALSE);
+}
+static void SubmitCommand(HWND hwnd) {
+    if(g_busy)return;
+    wchar_t host[256]{},port[32]{},pass[512]{},cmd[1024]{};
+    GetWindowTextW(g_host,host,256); GetWindowTextW(g_port,port,32);
+    GetWindowTextW(g_password,pass,512); GetWindowTextW(g_command,cmd,1024);
+    if(!cmd[0])wcscpy_s(cmd,L"status");
+    g_busy=true; InvalidateRect(g_pill,nullptr,FALSE); InvalidateRect(g_popup,nullptr,FALSE);
+    std::wstring h=host,p=port,pw=pass,c=cmd; SecureZeroMemory(pass,sizeof(pass));
+    SetWindowTextW(g_command,L"");
+    std::thread([hwnd,h,p,pw,c]() mutable {
+        RconResult r=RunRcon(h,p,pw,c);
+        if(!pw.empty())SecureZeroMemory(pw.data(),pw.size()*sizeof(wchar_t));
+        auto* result=new RconResult(std::move(r));
+        if(!PostMessageW(hwnd,WM_RCON_RESULT,0,(LPARAM)result))delete result;
+    }).detach();
+}
+static LRESULT CALLBACK PillProc(HWND h,UINT m,WPARAM w,LPARAM l) {
+    switch(m) {
+    case WM_PAINT:{PAINTSTRUCT ps;BeginPaint(h,&ps);RenderPill(h);EndPaint(h,&ps);return 0;}
+    case WM_ERASEBKGND:return 1;
+    case WM_MOUSEMOVE:ApplyAcrylic(h,true);return 0;
+    case WM_LBUTTONUP: if(g_expanded){g_expanded=false;PlacePanel(false);}else{g_expanded=true;PlacePanel(true);} return 0;
+    case WM_TIMER: if(w==TIMER_POSITION){PlacePanel(g_expanded);return 0;} break;
+    case WM_DESTROY: if(g_pillRt){g_pillRt->Release();g_pillRt=nullptr;} return 0;
+    }
+    return DefWindowProcW(h,m,w,l);
+}
+static LRESULT CALLBACK PopupProc(HWND h,UINT m,WPARAM w,LPARAM l) {
+    switch(m) {
+    case WM_PAINT:{PAINTSTRUCT ps;BeginPaint(h,&ps);RenderPopup(h);EndPaint(h,&ps);return 0;}
+    case WM_ERASEBKGND:return 1;
+    case WM_TIMER:
+        if(w==TIMER_ANIMATION) {
+            if(g_animStep<10)++g_animStep;
+            float t=(float)g_animStep/10.0f; float ease=1.0f-(1.0f-t)*(1.0f-t)*(1.0f-t);
+            int y=g_popupY+(int)((g_popupTargetY-g_popupY)*ease);
+            SetWindowPos(h,HWND_TOPMOST,g_popupX,y,g_popupW,g_popupH,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+            InvalidateRect(h,nullptr,FALSE); if(g_animStep>=10)KillTimer(h,TIMER_ANIMATION); return 0;
+        } break;
+    case WM_COMMAND:
+        if(HIWORD(w)==EN_KILLFOCUS){} 
+        break;
+    case WM_LBUTTONUP: {
+        POINT p{GET_X_LPARAM(l),GET_Y_LPARAM(l)};
+        if(p.y<48&&p.x> s?0:0){} 
+        break;
+    }
+    case WM_DESTROY: if(g_popupRt){g_popupRt->Release();g_popupRt=nullptr;} return 0;
+    }
+    return DefWindowProcW(h,m,w,l);
+}
+static LRESULT CALLBACK MainProc(HWND h,UINT m,WPARAM w,LPARAM l) {
+    switch(m) {
     case WM_CREATE: {
-        g_toggle = CreateWindowW(L"BUTTON", L"FENIX SERVER  |  -- игроков  |  OFFLINE",
-            WS_CHILD | WS_VISIBLE | BS_FLAT, 6, 5, 418, 28, hwnd,
-            reinterpret_cast<HMENU>(ID_TOGGLE), nullptr, nullptr);
-
-        CreateWindowW(L"STATIC", L"Адрес сервера", WS_CHILD, 12, 48, 120, 18, hwnd, nullptr, nullptr, nullptr);
-        g_host = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"212.22.85.14",
-            WS_CHILD | ES_AUTOHSCROLL, 12, 68, 270, 26, hwnd,
-            reinterpret_cast<HMENU>(ID_HOST), nullptr, nullptr);
-
-        CreateWindowW(L"STATIC", L"RCON-порт", WS_CHILD, 296, 48, 100, 18, hwnd, nullptr, nullptr, nullptr);
-        g_port = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"27000",
-            WS_CHILD | ES_AUTOHSCROLL, 296, 68, 120, 26, hwnd,
-            reinterpret_cast<HMENU>(ID_PORT), nullptr, nullptr);
-
-        CreateWindowW(L"STATIC", L"RCON-пароль (не сохраняется)", WS_CHILD, 12, 104, 250, 18, hwnd, nullptr, nullptr, nullptr);
-        g_password = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
-            WS_CHILD | ES_PASSWORD | ES_AUTOHSCROLL, 12, 124, 404, 26, hwnd,
-            reinterpret_cast<HMENU>(ID_PASSWORD), nullptr, nullptr);
-
-        g_test = CreateWindowW(L"BUTTON", L"Проверить подключение и выполнить status",
-            WS_CHILD | BS_PUSHBUTTON, 12, 160, 404, 30, hwnd,
-            reinterpret_cast<HMENU>(ID_TEST), nullptr, nullptr);
-
-        g_status = CreateWindowW(L"STATIC", L"Ожидание подключения.",
-            WS_CHILD, 12, 198, 404, 22, hwnd, reinterpret_cast<HMENU>(ID_STATUS), nullptr, nullptr);
-
-        g_output = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
-            WS_CHILD | ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL,
-            12, 224, 404, 112, hwnd, reinterpret_cast<HMENU>(ID_OUTPUT), nullptr, nullptr);
-
-        SetExpanded(false);
-        return 0;
+        g_host=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"212.22.85.14",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_HOST,nullptr,nullptr);
+        g_port=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"27000",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PORT,nullptr,nullptr);
+        g_password=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"",WS_CHILD|ES_PASSWORD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_PASSWORD,nullptr,nullptr);
+        g_command=CreateWindowExW(WS_EX_CLIENTEDGE,L"EDIT",L"status",WS_CHILD|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)ID_COMMAND,nullptr,nullptr);
+        SendMessageW(g_host,EM_SETLIMITTEXT,255,0); SendMessageW(g_password,EM_SETLIMITTEXT,511,0); SendMessageW(g_command,EM_SETLIMITTEXT,1023,0);
+        PlacePanel(false); SetTimer(g_pill,TIMER_POSITION,1500,nullptr); return 0;
     }
     case WM_COMMAND:
-        if (LOWORD(wParam) == ID_TOGGLE) {
-            SetExpanded(!g_expanded);
-            return 0;
-        }
-        if (LOWORD(wParam) == ID_TEST && !g_busy) {
-            wchar_t host[256]{}, port[32]{}, password[512]{};
-            GetWindowTextW(g_host, host, 256);
-            GetWindowTextW(g_port, port, 32);
-            GetWindowTextW(g_password, password, 512);
-
-            auto* args = new std::vector<std::wstring>{
-                host, port, password
-            };
-            g_busy = true;
-            EnableWindow(g_test, FALSE);
-            SetWindowTextW(g_status, L"Подключение...");
-            SetWindowTextW(g_output, L"Выполняется TCP-подключение и проверка RCON...");
-            std::thread([hwnd, args]() {
-                RconResult r = TestRcon((*args)[0], (*args)[1], (*args)[2]);
-                SecureZeroMemory((*args)[2].data(), (*args)[2].size() * sizeof(wchar_t));
-                delete args;
-                auto* posted = new RconResult(std::move(r));
-                if (!PostMessageW(hwnd, WM_RCON_RESULT, 0, reinterpret_cast<LPARAM>(posted)))
-                    delete posted;
-            }).detach();
-            SecureZeroMemory(password, sizeof(password));
-            return 0;
-        }
+        if(LOWORD(w)==ID_COMMAND&&HIWORD(w)==EN身_RETURN) { SubmitCommand(h); return 0; }
         break;
     case WM_RCON_RESULT: {
-        auto* r = reinterpret_cast<RconResult*>(lParam);
-        if (r) {
-            g_busy = false;
-            EnableWindow(g_test, TRUE);
-            SetWindowTextW(g_status, r->success ? L"● ONLINE — RCON авторизован" : L"● OFFLINE — подключение не выполнено");
-            SetWindowTextW(g_output, r->message.c_str());
-            SetWindowTextW(g_toggle, r->success
-                ? L"FENIX SERVER  |  RCON ONLINE"
-                : L"FENIX SERVER  |  RCON OFFLINE");
-            delete r;
-        }
-        return 0;
+        auto* r=(RconResult*)l; if(r){g_busy=false; SetWindowTextW(g_command,L""); 
+            // Show the returned text in a read-only status popup region through a message box-free native edit.
+            SetWindowTextW(g_command,r->message.c_str());
+            if(!r->success)SetWindowTextW(g_command,r->message.c_str());
+            InvalidateRect(g_popup,nullptr,FALSE); InvalidateRect(g_pill,nullptr,FALSE); delete r;
+        } return 0;
     }
-    case WM_CLOSE:
-        SetExpanded(false);
-        return 0;
-    case WM_DESTROY:
-        PostQuitMessage(0);
-        return 0;
+    case WM_CLOSE:g_expanded=false;PlacePanel(false);return 0;
+    case WM_DESTROY:PostQuitMessage(0);return 0;
     }
-    return DefWindowProcW(hwnd, msg, wParam, lParam);
+    return DefWindowProcW(h,m,w,l);
 }
-
-static DWORD WINAPI UiThreadProc(void*) {
-    g_uiThreadId = GetCurrentThreadId();
-
-    WNDCLASSEXW wc{};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = WindowProc;
-    wc.hInstance = GetModuleHandleW(nullptr);
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
-    wc.lpszClassName = kClassName;
-    RegisterClassExW(&wc);
-
-    g_window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
-        kClassName, L"Fenix Server Monitor", WS_POPUP | WS_CAPTION,
-        0, 0, 230, 38, nullptr, nullptr, wc.hInstance, nullptr);
-
-    if (g_window) {
-        ShowWindow(g_window, SW_SHOWNOACTIVATE);
-        UpdateWindow(g_window);
-        MSG msg{};
-        while (!g_stopping.load() && GetMessageW(&msg, nullptr, 0, 0) > 0) {
-            TranslateMessage(&msg);
-            DispatchMessageW(&msg);
-        }
-        if (IsWindow(g_window)) DestroyWindow(g_window);
+static DWORD WINAPI UiThread(void*) {
+    WNDCLASSEXW a{};a.cbSize=sizeof(a);a.lpfnWndProc=PillProc;a.hInstance=GetModuleHandleW(nullptr);a.hCursor=LoadCursorW(nullptr,IDC_ARROW);a.lpszClassName=kPillClass;RegisterClassExW(&a);
+    WNDCLASSEXW b{};b.cbSize=sizeof(b);b.lpfnWndProc=PopupProc;b.hInstance=a.hInstance;b.hCursor=a.hCursor;b.lpszClassName=kPopupClass;RegisterClassExW(&b);
+    WNDCLASSEXW c{};c.cbSize=sizeof(c);c.lpfnWndProc=MainProc;c.hInstance=a.hInstance;c.lpszClassName=L"WH_FenixRconController";RegisterClassExW(&c);
+    g_pill=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST|WS_EX_NOACTIVATE,kPillClass,L"",WS_POPUP,0,0,156,32,nullptr,nullptr,a.hInstance,nullptr);
+    g_popup=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_TOPMOST,kPopupClass,L"",WS_POPUP,0,0,g_popupW,g_popupH,nullptr,nullptr,a.hInstance,nullptr);
+    HWND controller=CreateWindowExW(0,L"WH_FenixRconController",L"",WS_POPUP,0,0,1,1,nullptr,nullptr,a.hInstance,nullptr);
+    if(g_pill&&g_popup&&controller) {
+        ShowWindow(g_pill,SW_SHOWNOACTIVATE); ApplyAcrylic(g_pill); UpdateWindow(g_pill);
+        MSG msg{}; while(!g_stopping.load()&&GetMessageW(&msg,nullptr,0,0)>0){TranslateMessage(&msg);DispatchMessageW(&msg);}
+        if(IsWindow(controller))DestroyWindow(controller);
     }
-    UnregisterClassW(kClassName, wc.hInstance);
+    if(g_pill&&IsWindow(g_pill))DestroyWindow(g_pill);
+    if(g_popup&&IsWindow(g_popup))DestroyWindow(g_popup);
+    UnregisterClassW(kPillClass,a.hInstance);UnregisterClassW(kPopupClass,a.hInstance);UnregisterClassW(L"WH_FenixRconController",a.hInstance);
+    if(g_d2d){g_d2d->Release();g_d2d=nullptr;} if(g_write){g_write->Release();g_write=nullptr;}
     return 0;
 }
-
 BOOL Wh_ModInit() {
-    g_stopping.store(false);
-    g_uiThread = CreateThread(nullptr, 0, UiThreadProc, nullptr, 0, nullptr);
-    return g_uiThread != nullptr;
+    g_stopping=false; g_lightTaskbar=IsLightTheme();
+    g_uiThread=CreateThread(nullptr,0,UiThread,nullptr,0,nullptr); return g_uiThread!=nullptr;
 }
-
 void Wh_ModUninit() {
-    g_stopping.store(true);
-    if (g_window && IsWindow(g_window))
-        PostMessageW(g_window, WM_CLOSE, 0, 0);
-    if (g_uiThread) {
-        WaitForSingleObject(g_uiThread, 3000);
-        CloseHandle(g_uiThread);
-        g_uiThread = nullptr;
-    }
+    g_stopping=true; if(g_pill&&IsWindow(g_pill))PostMessageW(g_pill,WM_CLOSE,0,0);
+    if(g_uiThread){WaitForSingleObject(g_uiThread,3000);CloseHandle(g_uiThread);g_uiThread=nullptr;}
 }
