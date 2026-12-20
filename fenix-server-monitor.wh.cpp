@@ -276,7 +276,7 @@ static void RenderPill(HWND h) {
     Round(rt,0.5f,0.5f,s.width-1,s.height-1,8,IsLightTheme()?D2D1::ColorF(0,0,0,0.10f):D2D1::ColorF(1,1,1,0.13f),false);
     Round(rt,9,9,7,7,4,g_busy?D2D1::ColorF(1,0.72f,0.25f,1):g_expanded?D2D1::ColorF(0.86f,0.13f,0.11f,1):(g_lightTaskbar?D2D1::ColorF(0.2f,0.65f,0.35f,1):D2D1::ColorF(0.86f,0.13f,0.11f,1)));
     Text(rt,L"FENIX SERVER",24,2,s.width-30,18,11,FG(),true);
-    Text(rt,g_busy?L"CONNECTING":(g_online?L"ONLINE":L"RCON MONITOR"),24,16,s.width-30,13,8,MUTED());
+    Text(rt,g_busy?L"ВЫПОЛНЕНИЕ":(g_online?g_players.c_str():L"НЕТ СВЯЗИ"),24,16,s.width-30,13,8,MUTED());
     rt->EndDraw();
 }
 static void RenderPopup(HWND h) {
